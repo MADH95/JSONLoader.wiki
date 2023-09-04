@@ -41,3 +41,13 @@ Cards are a relatively simple thing to make in JsonLoader you just need to make 
 | baseAttack | ❎ | Integer | Determines how much attack your card has lowest allowed is 0 Attack. |
 | baseHealth | ❎ | Integer | Determines how much health your card has lowest allowed is technically 1. |
 | hideAttackAndHealth | ❎ | Boolean | Determines whether cards Attack and Health should be shown. |
+| bloodCost | ❎ | Integer | Determines how much blood this card costs. |
+| bonesCost | ❎ | Integer | Determines how many bones this card costs. |
+| energyCost | ❎ | Integer | Determines how much Energy this card costs. |
+| gemsCost | ❎ | String-Array | Determines which Mox/Gems this card costs and how many. Options available: `Blue`, `Green` and `Orange` |
+| specialStatIcon | ❎ | String | Determines what stat icon is shown on the card can be vanilla or mod-added. |
+| tribes | ❎ | String-Array | Determines what tribes this card has applied can be vanilla or mod-added. |
+| traits | ❎ | String-Array | Determines what traits this card has applied can be vanilla or mod-added. |
+| specialAbilities | ❎ | String-Array | Determines what Special-Abilities this card has applied can be vanilla or mod-added. |
+| abilities | ❎ | String-Array | Determines what Abilities this card has applied can be vanilla or mod-added. |
+| evolveIntoName | ❎ | String | Determines what card this evolves into when it has/gains the `Evolve Ability`. Must be the Code name of the card can be from vanilla or a mod. |
