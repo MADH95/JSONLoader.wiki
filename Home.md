@@ -60,4 +60,42 @@ Cards are a relatively simple thing to make in JsonLoader you just need to make 
 | onePerDeck | ❎ | Boolean | Determines whether or not this card may be obtained once in your deck. |
 | appearanceBehavior | ❎ | String-Array | Determines what Appearence Behavior this card has can be from a Mod or the base game. |
 | texture | ❎ | String | Determines what this card's portrait is in 3D based acts. Size of the image must be: 114x94. |
-| emisionTexture | ❎ | String | Determines what image gets overlayed when per example a card's abilities gets transfered onto it. Image size is 114x94 |
+| emissionTexture | ❎ | String | Determines what image gets overlayed when per example a card's abilities gets transfered onto it. Image size is 114x94 |
+| altTexture | ❎ | String | Determines what this cards portrait is while the player has the Goat Eye on them. Image size must be: 114x94. |
+| altEmissionTexture | ❎ | String | Determines what this cards overlayed image is while the player has the Goat Eye on them. Image size must be: 114x94. |
+| pixelTexture | ❎ | String | Determines what the cards portrait is within 2D acts or the KCM screen. Image size should be: 41x28. |
+| titleGraphic | ❎ | String | Determines what image takes place of the cards name. Image size should be: 123x28. |
+| decals | ❎ | String-Array | Determines what image completely overlays the card. Image size is: 125x190. |
+| extensionProperties | ❎ | Object | Section where any mod added fields go such as the ones from the mod `Custom Side Deck by TVFLabs`. |
+
+Note: Non-Required Property's when not included Typhically will default to not being enabled at all. 
+ 
+### Example Card Json:
+
+```json
+{
+  "name": "LFTD_Cicada", // Determines the In-Code Name of the card.
+  "modPrefix": "LFTD", // Determines what Mod the card is from.
+  "displayedName": "Cicada", // Determines what the card's name is shown as Within the game.
+  "description": "The ever-bothersome cicada, with a buzzing so loud it can be heard far away.", // Determines what leshy tells you upon seeing it.
+  "metaCategories": [ 
+    "ChoiceNode",
+    "TraderOffer"
+  ], // Gives this card the Meta-Categorys of ChoiceNode and TraderOffer
+  "cardComplexity": "Simple", // Sets the Act 1 Card Complexity.
+  "temple": "Nature", // Tells the game this is Leshy's card.
+  "baseAttack": 1, // Sets the cards attack value to 1.
+  "baseHealth": 1, // Sets the cards health value to 1.
+  "bloodCost": 2, // Sets the cost of this card to 2 blood.
+  "tribes": [
+    "Insect"
+  ], // Gives this card the Insect Tribe.
+  "abilities": [
+    "BuffEnemy",
+    "LFTD.Swarm"
+  ], // Gives this card The Annoying sigil and a Mod added sigil from Legends_From_The_Darkness called Swarm.
+    "tailName": "Tail_Insect", // If this card is given the Lose Tail sigil it will leave the Insect version of it in its place.
+  "texture": "LFTD_Cicada.png", // Sets the Portrait of the card.
+  "emissionTexture": "LFTD_Cicada_emission.png" // Tells the game what the Emissive layer of this card is.
+}
+``` 
