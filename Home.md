@@ -10,7 +10,7 @@ Heres a List of Generators for JSONLoader and a bunch of good stuff to go along 
 | Boss Dialouge | .bd | https://tinyurl.com/BDGenerator | Requires: https://inscryption.thunderstore.io/package/KellyBetty/JSON_Boss_Dialogue/ |
 | Mod Manifests | .json | https://tinyurl.com/EasyuseManifestMakerTS | Required for uploading your mod to Thunderstore |
 | Tribes | _tribe.jldr2 | https://tinyurl.com/TribeSchema2 |
-| Encounters | _encounter.jldr2 | https://tinyurl.com/JsonEncountersv4 |
+| Encounters | _encounter.jldr2 | http://tinyurl.com/JsonEncountersV5 |
 | Animated Portraits | .json | https://tinyurl.com/Animjsons | Requires: https://inscryption.thunderstore.io/package/KellyBetty/SpritesheetAPI/ |
 | Gramophone Tracks | _gram.jldr2 | https://tinyurl.com/GramophoneJLDR2 |
 | Talking Cards | _talk.jldr2 | https://tinyurl.com/TalkingCardJSON |
