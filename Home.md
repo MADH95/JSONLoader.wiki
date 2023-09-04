@@ -35,3 +35,4 @@ Cards are a relatively simple thing to make in JsonLoader you just need to make 
 | modPrefix | ❎ | String | This is basically how the game differentiates your card from the base game or another mods. You are not allowed spaces here. |
 | displayedName | ❎ | String | This is what your cards name is From the Players view such as on the card within the game. |
 | description | ❎ | String | This will be what leshy says upon introducing your card for the first time. |
+| metaCategories | ❎ | String-Array | This is how you set where your card appears if left empty your card wont show up in any pools. The Meta-Categories that can be entered are the Following: `ChoiceNode`, `TraderOffer`, `Part3Random`, `Rare`, `GBCPack`, and `GBCPlayable` |
