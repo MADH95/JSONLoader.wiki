@@ -51,3 +51,13 @@ Cards are a relatively simple thing to make in JsonLoader you just need to make 
 | specialAbilities | ❎ | String-Array | Determines what Special-Abilities this card has applied can be vanilla or mod-added. |
 | abilities | ❎ | String-Array | Determines what Abilities this card has applied can be vanilla or mod-added. |
 | evolveIntoName | ❎ | String | Determines what card this evolves into when it has/gains the `Evolve Ability`. Must be the Code name of the card can be from vanilla or a mod. |
+| evolveTurns | ❎ | Integer | Determines how many turns a card takes to `Evolve`. |
+| defaultEvolutionName | ❎ | String | Determines what this cards name becomes if it doesnt have a card to evolve into a vanilla example of this is how the `Dam` card becomes a `God Dam` when it `Evolves`. 
+| tailName | ❎ | String | Determines what card is placed when this card `Looses its tail`. Must be the cards In code name. |
+| tailLostPortrait | ❎ | String | Determines what this card's portrait becomes when it ends up `Losing it's tail`. The image must be of this size: 114x94. |
+| iceCubeName | ❎ | String | Determines what this card turns into when it is broken out of the `icecube`. the name must be its in code name. |
+| flipPortraitForStrafe | ❎ | Boolean | Determines whether this card flips its portrait upon moving the direction it strafes in. |
+| onePerDeck | ❎ | Boolean | Determines whether or not this card may be obtained once in your deck. |
+| appearanceBehavior | ❎ | String-Array | Determines what Appearence Behavior this card has can be from a Mod or the base game. |
+| texture | ❎ | String | Determines what this card's portrait is in 3D based acts. Size of the image must be: 114x94. |
+| emisionTexture | ❎ | String | Determines what image gets overlayed when per example a card's abilities gets transfered onto it. Image size is 114x94 |
