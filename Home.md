@@ -30,7 +30,7 @@ For those using animated portraits i recommend making a Gif in https://www.pixil
 Cards are a relatively simple thing to make in JsonLoader you just need to make a new `.jldr2` file in your plugins folder and enter a json with the following fields:
 
 | Field | Is Required? | Field Type | What does this do? |
-| - | - | - |
+| - | - | - | - |
 | name | ✅ | String | This is your in code name for the card Usually it wont be displayed on the card unless you dont have a `DisplayedName` Set. You are not allowed Spaces here. |
 | modPrefix | ❎ | String | This is basically how the game differentiates your card from the base game or another mods. You are not allowed spaces here. |
 | displayedName | ❎ | String | This is what your cards name is From the Players view such as on the card within the game. |
