@@ -31,7 +31,7 @@ Cards are a relatively simple thing to make in JsonLoader you just need to make 
 
 | Field | Is Required? | Field Type | What does this do? |
 | - | - | - | - |
-| name | ✅ | String | This is your in code name for the card Usually it wont be displayed on the card unless you dont have a `DisplayedName` Set. You are not allowed Spaces here. |
+| name | ✅ | String | This is your in code name for the card Usually it won't be displayed on the card unless you don't have a `DisplayedName` Set. You are not allowed Spaces here. |
 | modPrefix | ❎ | String | This is basically how the game differentiates your card from the base game or another mods. You are not allowed spaces here. |
 | displayedName | ❎ | String | This is what your cards name is From the Players view such as on the card within the game. |
 | description | ❎ | String | This will be what leshy says upon introducing your card for the first time. |
@@ -52,23 +52,23 @@ Cards are a relatively simple thing to make in JsonLoader you just need to make 
 | abilities | ❎ | String-Array | Determines what Abilities this card has applied can be vanilla or mod-added. |
 | evolveIntoName | ❎ | String | Determines what card this evolves into when it has/gains the `Evolve Ability`. Must be the Code name of the card can be from vanilla or a mod. |
 | evolveTurns | ❎ | Integer | Determines how many turns a card takes to `Evolve`. |
-| defaultEvolutionName | ❎ | String | Determines what this cards name becomes if it doesnt have a card to evolve into a vanilla example of this is how the `Dam` card becomes a `God Dam` when it `Evolves`. 
-| tailName | ❎ | String | Determines what card is placed when this card `Looses its tail`. Must be the cards In code name. |
-| tailLostPortrait | ❎ | String | Determines what this card's portrait becomes when it ends up `Losing it's tail`. The image must be of this size: 114x94. |
+| defaultEvolutionName | ❎ | String | Determines what this cards name becomes if it doesn't have a card to evolve into a vanilla example of this is how the `Dam` card becomes a `God Dam` when it `Evolves`. 
+| tailName | ❎ | String | Determines what card is placed when this card `Loses its tail`. Must be the cards In code name. |
+| tailLostPortrait | ❎ | String | Determines what this card's portrait becomes when it ends up `Losing its tail`. The image must be of this size: 114x94. |
 | iceCubeName | ❎ | String | Determines what this card turns into when it is broken out of the `icecube`. the name must be its in code name. |
 | flipPortraitForStrafe | ❎ | Boolean | Determines whether this card flips its portrait upon moving the direction it strafes in. |
 | onePerDeck | ❎ | Boolean | Determines whether or not this card may be obtained once in your deck. |
-| appearanceBehavior | ❎ | String-Array | Determines what Appearence Behavior this card has can be from a Mod or the base game. |
+| appearanceBehavior | ❎ | String-Array | Determines what Appearance Behavior this card has can be from a Mod or the base game. |
 | texture | ❎ | String | Determines what this card's portrait is in 3D based acts. Size of the image must be: 114x94. |
-| emissionTexture | ❎ | String | Determines what image gets overlayed when per example a card's abilities gets transfered onto it. Image size is 114x94 |
+| emissionTexture | ❎ | String | Determines what image gets overlayed when per example a card's abilities gets transferred onto it. Image size is 114x94 |
 | altTexture | ❎ | String | Determines what this cards portrait is while the player has the Goat Eye on them. Image size must be: 114x94. |
 | altEmissionTexture | ❎ | String | Determines what this cards overlayed image is while the player has the Goat Eye on them. Image size must be: 114x94. |
 | pixelTexture | ❎ | String | Determines what the cards portrait is within 2D acts or the KCM screen. Image size should be: 41x28. |
 | titleGraphic | ❎ | String | Determines what image takes place of the cards name. Image size should be: 123x28. |
 | decals | ❎ | String-Array | Determines what image completely overlays the card. Image size is: 125x190. |
-| extensionProperties | ❎ | Object | Section where any mod added fields go such as the ones from the mod `Custom Side Deck by TVFLabs`. |
+| extensionProperties | ❎ | Object | Section where any mod added fields go such as the ones from the mod `Custom Side Deck by TVF Labs`. |
 
-Note: Non-Required Property's when not included Typhically will default to not being enabled at all. 
+Note: Non-Required Property's when not included Typically will default to not being enabled at all. 
  
 ### Example Card Json:
 
@@ -99,3 +99,43 @@ Note: Non-Required Property's when not included Typhically will default to not b
   "emissionTexture": "LFTD_Cicada_emission.png" // Tells the game what the Emissive layer of this card is.
 }
 ``` 
+
+## Starter Decks:
+
+Starter Decks are Practically one of the Easiest things you can make In Jsonloader. They can have any amount of cards within them but a Strict Minimum of 3 Cards. To Setup make a new `.jldr2` File with the Suffix of `_deck` and then make the json using the following Fields:
+
+| Field | Is Required? | Field Type | What does this do? |
+| - | - | - | - |
+| decks | ✅ | Object | This is what your starter deck is stored in, Essentially the Field's parent. |
+| name | ✅ | String | This is what the starter deck will be called. |
+| iconTexture | ✅ | String | This is the Image that will be displayed upon the deck. It is a 35x44 Texture. |
+| cards | ✅ | String-Array | This Array will determine what cards are in the deck. You can find a List of all options from the base game here: https://github.com/SaxbyMod/SabyModEnums/wiki/Card-Names-Wiki |
+
+### Example Deck:
+
+To go more in depth Here's how an example deck file would look like.
+
+```json
+{
+  "decks": [ // Manages All decks within the file
+    { // Registers Test Deck A
+      "name": "TestDeckA", // Names Test Deck A
+      "iconTexture": "TestDeckA.png", // Gives Test Deck A an Texture
+      "cards": [ // Manages Deck A's Cards
+        "AboveCurve", // Places Curve Hopper into the Deck
+        "AnnoyTower", // Places Annoy FM into the Deck
+        "DUMMY_5-5" // Places the Dummy from Act 2 Into the Deck
+      ]
+    },
+    { // Registers Test Deck B
+      "name": "TestDeckB", // Names Test Deck B
+      "iconTexture": "TestDeckB.png", // Gives Test Deck B an Icon
+      "cards": [ // Manages Deck B's Cards
+        "Goat", // Adds the Black Goat to the Deck
+        "Moose", // Adds the Moose Buck to the Deck
+        "Grizzly" // Adds the Grizzly to the Deck.
+      ]
+    }
+  ]
+}
+```
