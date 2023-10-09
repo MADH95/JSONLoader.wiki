@@ -17,7 +17,7 @@ Heres a List of Generators for JSONLoader and a bunch of good stuff to go along 
 | Sigils | _sigil.jldr2 | https://tinyurl.com/IKnowWhatImDoingConfigils4 |
 | Custom Card Packs | .jlpk | https://tinyurl.com/jlpkgen2 | Requires: https://inscryption.thunderstore.io/package/Infiniscryption/Pack_Management_API/ |
 
-### Extra Stuff:
+### Extra Stuff
 
 All Enums (Including mods): https://github.com/SaxbyMod/SabyModEnums/wiki
 
@@ -25,7 +25,7 @@ Configils Wiki: https://docs.google.com/document/d/1QLAfomaTcatm-foU2P1ZoqGQFFvh
 
 For those using animated portraits i recommend making a Gif in https://www.pixilart.com/draw and downloading as sprite sheet! 
 
-## Cards:
+## Cards
 
 Cards are a relatively simple thing to make in JsonLoader you just need to make a new `.jldr2` file in your plugins folder and enter a json with the following fields:
 
@@ -70,7 +70,7 @@ Cards are a relatively simple thing to make in JsonLoader you just need to make 
 
 Note: Non-Required Property's when not included Typically will default to not being enabled at all. 
  
-### Example Card Json:
+### Example Card Json
 
 ```json
 {
@@ -100,7 +100,7 @@ Note: Non-Required Property's when not included Typically will default to not be
 }
 ``` 
 
-## Starter Decks:
+## Starter Decks
 
 Starter Decks are Practically one of the Easiest things you can make In Jsonloader. They can have any amount of cards within them but a Strict Minimum of 3 Cards. To Setup make a new `.jldr2` File with the Suffix of `_deck` and then make the json using the following Fields:
 
@@ -111,7 +111,7 @@ Starter Decks are Practically one of the Easiest things you can make In Jsonload
 | iconTexture | ✅ | String | This is the Image that will be displayed upon the deck. It is a 35x44 Texture. |
 | cards | ✅ | String-Array | This Array will determine what cards are in the deck. You can find a List of all options from the base game here: https://github.com/SaxbyMod/SabyModEnums/wiki/Card-Names-Wiki |
 
-### Example Deck:
+### Example Deck
 
 To go more in depth Here's how an example deck file would look like.
 
