@@ -15,7 +15,7 @@ Heres a List of Generators for JSONLoader and a bunch of good stuff to go along 
 | Gramophone Tracks | _gram.jldr2 | https://tinyurl.com/GramophoneJLDR2 |
 | Talking Cards | _talk.jldr2 | https://tinyurl.com/TalkingCardJSON |
 | Sigils | _sigil.jldr2 | https://tinyurl.com/IKnowWhatImDoingConfigils4 |
-| Custom Card Packs | .jlpk | https://tinyurl.com/jlpkgen2 |
+| Custom Card Packs | .jlpk | https://tinyurl.com/jlpkgen2 | Requires: https://inscryption.thunderstore.io/package/Infiniscryption/Pack_Management_API/ |
 
 ### Extra Stuff:
 
