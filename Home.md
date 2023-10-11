@@ -7,7 +7,7 @@ Heres a List of Generators for JSONLoader and a bunch of good stuff to go along 
 |:-|:-|:-|:-|
 | Starter Decks | _deck.jldr2 | https://tinyurl.com/StarterDecksJsonV3 |
 | Cards | .jldr2 | https://tinyurl.com/JsonCardMaker5 |
-| Boss Dialouge | .bd | https://tinyurl.com/BDGenerator | Requires: https://inscryption.thunderstore.io/package/KellyBetty/JSON_Boss_Dialogue/ |
+| Boss Dialouge | _bd.json | https://tinyurl.com/BDGenerator | Requires: https://inscryption.thunderstore.io/package/KellyBetty/JSON_Boss_Dialogue/ |
 | Mod Manifests | .json | https://tinyurl.com/EasyuseManifestMakerTS | Required for uploading your mod to Thunderstore |
 | Tribes | _tribe.jldr2 | https://tinyurl.com/TribeSchema2 |
 | Encounters | _encounter.jldr2 | http://tinyurl.com/JsonEncountersV5 |
@@ -142,7 +142,7 @@ To go more in depth Here's how an example deck file would look like.
 
 ## Boss Dialogue
 
-Boss Dialogue is a separated API that allows you to Change the Base Games Boss Dialogue for any Boss in KCM. The File's Extension is `.bd`. The following are the Basic Fields.
+Boss Dialogue is a separated API that allows you to Change the Base Games Boss Dialogue for any Boss in KCM. The File's Extension is `.json` and Suffixed with _bd. The following are the Basic Fields.
 
 | Field | Is Required? | Field Type | What does this do? |
 | - | - | - | - |
@@ -223,4 +223,30 @@ Boss Dialogue is a separated API that allows you to Change the Base Games Boss D
 
 ### Dialogue Example
 
-Add Later
+An Example Boss Dialogue file is as follows:
+
+```json
+{
+    "FileName": "KEVIN CLICK THIS!", // Defines the Dialogue Set
+    "Description": "MAKES THE BOSSES KNOW KEVIN!", // Describes what the Dialogue Set is described with
+    "Prospector": { // Starts Prospectors Dialogue
+        "BeforePickaxe": "Why do you always forget, KEVIN!", // Replaces the Prior Pickaxe Swing Dialogue
+        "AfterPickaxe": "TOO BAD, SO SAD, KEVIN!", // Replaces After Pickaxe Swing Dialogue
+        "IfNoGold": "Damn, you remembered, I did not expect this!", // Replaces No Gold After Pickaxe Swing Dialogue
+        "MuleKilled": "NOT MY MULE! WHY, KEVIN, WHY?" // Replaces Mule Death Dialogue
+    },
+    "Angler": { // Starts the Angler Set
+        "GoFish": "FISH A NEW CARD!", // Replaces The Go Fish Dialogue
+        "AimingHook": "THIS ONE SHALL DO!", // Replaces the Hook Aim Dialogue
+        "EasyChoose": "I TAKE THIS LITTLE FISHIE", // Replaces Chosen Dialogue
+        "HookPull": "DID YOU REALLY JUST DO THAT?" // Replaces Hook Pull Dialogue
+    },
+    "TrapperTrader": {
+        "PrePhase2": "GOODBYE KEVIN *TRAP SHUTS*", // Replaces Prephase 2 Dialogue
+        "Phase2": "HELLO KEVIN *BELL DINGS*", // Replaces Phase 2 Dialogue
+        "PreTrade": "I SHALL TAKE THOSE FINE PELTS!", // Replaces PreTrade Dialogue
+        "Trade": "CHOOSE THE BEST, KEVY BOY!", // Replaces Trade Dialogue
+        "PostTrade": "I WOULD HAVE CHOSEN BETTER, KEVIN!" // Replaces Post Trade Dialogue
+    }
+}
+```
