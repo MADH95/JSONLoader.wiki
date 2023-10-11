@@ -159,7 +159,7 @@ Boss Dialogue is a separated API that allows you to Change the Base Games Boss D
 | Field | Is Required? | Field Type | What does this do? |
 | - | - | - | - |
 | PreIntro | ❎ | String | Determines what Leshy says pre introduction to the Prospector. |
-| Intro | ❎ | String | Determines what Leshy says when Introducing the Prospector. |
+| Intro | ❎ | String | Determines what The Prospector says when Introducing Himself. |
 | BeforePickaxe | ❎ | String | Determines what the Prospector says before hitting your cards with his pickaxe. |
 | AfterPickaxe | ❎ | String | Determines what the Prospector says after turning your cards into Gold. |
 | IfNoGold | ❎ | String | Determines what the Prospector says if there is no Gold on field after swinging the Pickaxe. |
@@ -170,7 +170,7 @@ Boss Dialogue is a separated API that allows you to Change the Base Games Boss D
 | Field | Is Required? | Field Type | What does this do? |
 | - | - | - | - |
 | PreIntro | ❎ | String | Determines what Leshy says pre introduction to the Angler. |
-| Intro | ❎ | String | Determines what Leshy says when Introducing the Angler. |
+| Intro | ❎ | String | Determines what The Angler says when Introducing Himself. |
 | GoFish | ❎ | String | Determines what the Angler says before using the Hook Mechanic. (And when placing the Great Whites IIRC) |
 | AimingHook | ❎ | String | Determines what the Angler says when preparing to pull one of your cards to his side. |
 | EasyChoose | ❎ | String | Determines what the Angler says after choosing a card he wishes to pull to the other side. |
@@ -181,7 +181,7 @@ Boss Dialogue is a separated API that allows you to Change the Base Games Boss D
 | Field | Is Required? | Field Type | What does this do? |
 | - | - | - | - |
 | PreIntro | ❎ | String | Determines what Leshy says pre introduction to the Trapper. |
-| Intro | ❎ | String | Determines what Leshy says when Introducing the Trapper. |
+| Intro | ❎ | String | Determines what The Trapper says when Introducing Himself. |
 | PrePhase2 | ❎ | String | Determines what The Trapper says Pre switch to Phase 2. |
 | Phase2 | ❎ | String | Determines what the Trader says upon switch to Phase 2. |
 | PreTrade | ❎ | String | Determines what the Trader says Pre Pelt Trade. |
@@ -190,11 +190,36 @@ Boss Dialogue is a separated API that allows you to Change the Base Games Boss D
 
 ### Leshy Dialogue 
 
-Add Later
+| Field | Is Required? | Field Type | What does this do? |
+| - | - | - | - |
+| Intro | ❎ | String | Determines what Leshy says when Introducing Himself. |
+| AddCandle | ❎ | String | Determines what Leshy says when he cheats himself a Third Candle. |
+| Deathcards_Intro | ❎ | String | Determines what Leshy says when Introducing the Deathcards at the beginning of Phase 2 |
+| Deathcards_Outro | ❎ | String | Determines what Leshy says when Phase 2 Ends. |
+| PreMoon | ❎ | String | Determines what Leshy says Prior to Placing the Moon. |
+| MoonPlaced | ❎ | String | Determines what Leshy says Upon Placing the Moon. |
+| StinkyMoon | ❎ | String | Determines what Leshy says when a Stinky card is placed against the Moon. |
+| MoonDestroyed | ❎ | String | Determines what Leshy says when the Moon is Destroyed. |
 
 ### Royal Dialogue
 
-Add Later
+| Field | Is Required? | Field Type | What does this do? |
+| - | - | - | - |
+| LeshyConfusion | ❎ | String | Determines what Leshy says upon sighting Royals skull instead of his Normal Skull. |
+| WakeUp | ❎ | String | Determines what Royal's Skull says upon Awakening. |
+| PreIntro | ❎ | String | Determines What Leshy says pre Introduction to Royal. |
+| Intro | ❎ | String | Determines what Royal says when Introducing Himself. |
+| Cannons | ❎ | String | Determines what Royal says Upon placing the Cannons. |
+| CannonFire | ❎ | String | Determines what Royal says Upon Firing the Cannons. |
+| Rodents | ❎ | String | Determine what Royal says Upon giving you a Package of Vermin. |
+| Limoncello_Charge | ❎ | String | Determines what Royal says upon summoning his Ship. |
+| LeshyStop | ❎ | String | Determines What Leshy says upon stopping the movement of the Limoncello. |
+| Limoncello_Intro | ❎ | String | Determines what Royal says upon placing down the Limoncello. |
+| Limoncello_Mutinee | ❎ | String | Determines what Royal says when his crew jump off his ship. |
+| Limoncello_NoCards | ❎ | String | Determines what Royal says when all of his crew are gone. |
+| Limoncello_Sunk | ❎ | String | Determines what Royal says when his ship sinks into the Sea. |
+| Defeated | ❎ | String | Determines what Royal says upon his defeat. |
+| Farewell | ❎ | String | Determines what Royal says PreCredits Roll. |
 
 ### Dialogue Example
 
