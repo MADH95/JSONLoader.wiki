@@ -139,3 +139,63 @@ To go more in depth Here's how an example deck file would look like.
   ]
 }
 ```
+
+## Boss Dialogue
+
+Boss Dialogue is a separated API that allows you to Change the Base Games Boss Dialogue for any Boss in KCM. The File's Extension is `.bd`. The following are the Basic Fields.
+
+| Field | Is Required? | Field Type | What does this do? |
+| - | - | - | - |
+| Filename | ✅ | String | Determines what the screen will call the Dialogue |
+| Description | ✅ | String | This is a Basic Description of what the Dialogue Mode will do displays under the FileName in Game |
+| Prospector | ❎ | Object | Allows you to change any of the Prospectors Lines. See the Prospector Dialogue Section. |
+| Angler | ❎ | Object | Allows you to change any of the Angler's Lines. See the Angler Dialogue Section. |
+| TrapperTrader | ❎ | Object | Allows you to change any of the Trapper/Trader Lines. See the Trapper/Trader Dialogue Section. |
+| Leshy | ❎ | Object | Allows you to change any of Leshy's Lines. See the Leshy Dialogue Section. |
+| Royal | ❎ | Object | Allows you to change any of Royal's Lines. See the Royal Dialogue Section. |
+
+### Prospector Dialogue
+
+| Field | Is Required? | Field Type | What does this do? |
+| - | - | - | - |
+| PreIntro | ❎ | String | Determines what Leshy says pre introduction to the Prospector. |
+| Intro | ❎ | String | Determines what Leshy says when Introducing the Prospector. |
+| BeforePickaxe | ❎ | String | Determines what the Prospector says before hitting your cards with his pickaxe. |
+| AfterPickaxe | ❎ | String | Determines what the Prospector says after turning your cards into Gold. |
+| IfNoGold | ❎ | String | Determines what the Prospector says if there is no Gold on field after swinging the Pickaxe. |
+| MuleKilled | ❎ | String | Determines what the Prospector will say when his Trusty Mule Perishes. |
+
+### Angler Dialogue 
+
+| Field | Is Required? | Field Type | What does this do? |
+| - | - | - | - |
+| PreIntro | ❎ | String | Determines what Leshy says pre introduction to the Angler. |
+| Intro | ❎ | String | Determines what Leshy says when Introducing the Angler. |
+| GoFish | ❎ | String | Determines what the Angler says before using the Hook Mechanic. (And when placing the Great Whites IIRC) |
+| AimingHook | ❎ | String | Determines what the Angler says when preparing to pull one of your cards to his side. |
+| EasyChoose | ❎ | String | Determines what the Angler says after choosing a card he wishes to pull to the other side. |
+| HookPull | ❎ | String | Determines what the Angler says Upon pulling one of your card's to his side. |
+
+### TraperTrader Dialogue 
+
+| Field | Is Required? | Field Type | What does this do? |
+| - | - | - | - |
+| PreIntro | ❎ | String | Determines what Leshy says pre introduction to the Trapper. |
+| Intro | ❎ | String | Determines what Leshy says when Introducing the Trapper. |
+| PrePhase2 | ❎ | String | Determines what The Trapper says Pre switch to Phase 2. |
+| Phase2 | ❎ | String | Determines what the Trader says upon switch to Phase 2. |
+| PreTrade | ❎ | String | Determines what the Trader says Pre Pelt Trade. |
+| Trade | ❎ | String | Determines what the Trader says during the Trade. |
+| PostTrade | ❎ | String | Determines what the Trader says Post Trade. |
+
+### Leshy Dialogue 
+
+Add Later
+
+### Royal Dialogue
+
+Add Later
+
+### Dialogue Example
+
+Add Later
