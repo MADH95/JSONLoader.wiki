@@ -38,7 +38,7 @@ Animated Portraits is a Separated API that allows you to make Animated Card Port
 | HasPause | ❎ | Boolean | Determines whether the Playback has a Pause within it. |
 | PauseTime | ❎ | Integer | Determines how long the Playback will Pause for when HasPause is Enabled. |
 
-### Example Animated Portraits JSON 
+### Example of Animated Portrait
 
 ```json
 {
