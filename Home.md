@@ -5,17 +5,17 @@ Heres a List of Generators for JSONLoader and a bunch of good stuff to go along 
 
 | Generator | File Extension | Link | Extra Stuff |
 |:-|:-|:-|:-|
-| Starter Decks | _deck.jldr2 | https://tinyurl.com/StarterDecksJsonV3 |
-| Cards | .jldr2 | https://tinyurl.com/JsonCardMaker5 |
-| Boss Dialouge | _bd.json | https://tinyurl.com/BDGenerator | Requires: https://inscryption.thunderstore.io/package/KellyBetty/JSON_Boss_Dialogue/ |
-| Mod Manifests | .json | https://tinyurl.com/EasyuseManifestMakerTS | Required for uploading your mod to Thunderstore |
-| Tribes | _tribe.jldr2 | https://tinyurl.com/TribeSchema2 |
-| Encounters | _encounter.jldr2 | http://tinyurl.com/JsonEncountersV5 |
 | Animated Portraits | .json | https://tinyurl.com/Animjsons | Requires: https://inscryption.thunderstore.io/package/KellyBetty/SpritesheetAPI/ |
-| Gramophone Tracks | _gram.jldr2 | https://tinyurl.com/GramophoneJLDR2 |
-| Talking Cards | _talk.jldr2 | https://tinyurl.com/TalkingCardJSON |
-| Sigils | _sigil.jldr2 | https://tinyurl.com/IKnowWhatImDoingConfigils4 |
+| Boss Dialogue | _bd.json | https://tinyurl.com/BDGenerator | Requires: https://inscryption.thunderstore.io/package/KellyBetty/JSON_Boss_Dialogue/ |
+| Cards | .jldr2 | https://tinyurl.com/JsonCardMaker5 |
 | Custom Card Packs | .jlpk | https://tinyurl.com/jlpkgen2 | Requires: https://inscryption.thunderstore.io/package/Infiniscryption/Pack_Management_API/ |
+| Encounters | _encounter.jldr2 | http://tinyurl.com/JsonEncountersV5 |
+| Gramophone Tracks | _gram.jldr2 | https://tinyurl.com/GramophoneJLDR2 |
+| Mod Manifests | .json | https://tinyurl.com/EasyuseManifestMakerTS | Required for uploading your mod to Thunderstore |
+| Sigils | _sigil.jldr2 | https://tinyurl.com/IKnowWhatImDoingConfigils4 |
+| Starter Decks | _deck.jldr2 | https://tinyurl.com/StarterDecksJsonV3 |
+| Talking Cards | _talk.jldr2 | https://tinyurl.com/TalkingCardJSON |
+| Tribes | _tribe.jldr2 | https://tinyurl.com/TribeSchema2 |
 
 ### Extra Stuff
 
@@ -24,6 +24,117 @@ All Enums (Including mods): https://github.com/SaxbyMod/SabyModEnums/wiki
 Configils Wiki: https://docs.google.com/document/d/1QLAfomaTcatm-foU2P1ZoqGQFFvhCfmEnN4jIxAWceQ/edit?usp=sharing
 
 For those using animated portraits i recommend making a Gif in https://www.pixilart.com/draw and downloading as sprite sheet! 
+
+## Boss Dialogue
+
+Boss Dialogue is a separated API that allows you to Change the Base Games Boss Dialogue for any Boss in KCM. The File's Extension is `.json` and Suffixed with _bd. The following are the Basic Fields.
+
+| Field | Is Required? | Field Type | What does this do? |
+| - | - | - | - |
+| Filename | ✅ | String | Determines what the screen will call the Dialogue |
+| Description | ✅ | String | This is a Basic Description of what the Dialogue Mode will do displays under the FileName in Game |
+| Prospector | ❎ | Object | Allows you to change any of the Prospectors Lines. See the Prospector Dialogue Section. |
+| Angler | ❎ | Object | Allows you to change any of the Angler's Lines. See the Angler Dialogue Section. |
+| TrapperTrader | ❎ | Object | Allows you to change any of the Trapper/Trader Lines. See the Trapper/Trader Dialogue Section. |
+| Leshy | ❎ | Object | Allows you to change any of Leshy's Lines. See the Leshy Dialogue Section. |
+| Royal | ❎ | Object | Allows you to change any of Royal's Lines. See the Royal Dialogue Section. |
+
+### Prospector Dialogue
+
+| Field | Is Required? | Field Type | What does this do? |
+| - | - | - | - |
+| PreIntro | ❎ | String | Determines what Leshy says pre introduction to the Prospector. |
+| Intro | ❎ | String | Determines what The Prospector says when Introducing Himself. |
+| BeforePickaxe | ❎ | String | Determines what the Prospector says before hitting your cards with his pickaxe. |
+| AfterPickaxe | ❎ | String | Determines what the Prospector says after turning your cards into Gold. |
+| IfNoGold | ❎ | String | Determines what the Prospector says if there is no Gold on field after swinging the Pickaxe. |
+| MuleKilled | ❎ | String | Determines what the Prospector will say when his Trusty Mule Perishes. |
+
+### Angler Dialogue 
+
+| Field | Is Required? | Field Type | What does this do? |
+| - | - | - | - |
+| PreIntro | ❎ | String | Determines what Leshy says pre introduction to the Angler. |
+| Intro | ❎ | String | Determines what The Angler says when Introducing Himself. |
+| GoFish | ❎ | String | Determines what the Angler says before using the Hook Mechanic. (And when placing the Great Whites IIRC) |
+| AimingHook | ❎ | String | Determines what the Angler says when preparing to pull one of your cards to his side. |
+| EasyChoose | ❎ | String | Determines what the Angler says after choosing a card he wishes to pull to the other side. |
+| HookPull | ❎ | String | Determines what the Angler says Upon pulling one of your card's to his side. |
+
+### TraperTrader Dialogue 
+
+| Field | Is Required? | Field Type | What does this do? |
+| - | - | - | - |
+| PreIntro | ❎ | String | Determines what Leshy says pre introduction to the Trapper. |
+| Intro | ❎ | String | Determines what The Trapper says when Introducing Himself. |
+| PrePhase2 | ❎ | String | Determines what The Trapper says Pre switch to Phase 2. |
+| Phase2 | ❎ | String | Determines what the Trader says upon switch to Phase 2. |
+| PreTrade | ❎ | String | Determines what the Trader says Pre Pelt Trade. |
+| Trade | ❎ | String | Determines what the Trader says during the Trade. |
+| PostTrade | ❎ | String | Determines what the Trader says Post Trade. |
+
+### Leshy Dialogue 
+
+| Field | Is Required? | Field Type | What does this do? |
+| - | - | - | - |
+| Intro | ❎ | String | Determines what Leshy says when Introducing Himself. |
+| AddCandle | ❎ | String | Determines what Leshy says when he cheats himself a Third Candle. |
+| Deathcards_Intro | ❎ | String | Determines what Leshy says when Introducing the Deathcards at the beginning of Phase 2 |
+| Deathcards_Outro | ❎ | String | Determines what Leshy says when Phase 2 Ends. |
+| PreMoon | ❎ | String | Determines what Leshy says Prior to Placing the Moon. |
+| MoonPlaced | ❎ | String | Determines what Leshy says Upon Placing the Moon. |
+| StinkyMoon | ❎ | String | Determines what Leshy says when a Stinky card is placed against the Moon. |
+| MoonDestroyed | ❎ | String | Determines what Leshy says when the Moon is Destroyed. |
+
+### Royal Dialogue
+
+| Field | Is Required? | Field Type | What does this do? |
+| - | - | - | - |
+| LeshyConfusion | ❎ | String | Determines what Leshy says upon sighting Royals skull instead of his Normal Skull. |
+| WakeUp | ❎ | String | Determines what Royal's Skull says upon Awakening. |
+| PreIntro | ❎ | String | Determines What Leshy says pre Introduction to Royal. |
+| Intro | ❎ | String | Determines what Royal says when Introducing Himself. |
+| Cannons | ❎ | String | Determines what Royal says Upon placing the Cannons. |
+| CannonFire | ❎ | String | Determines what Royal says Upon Firing the Cannons. |
+| Rodents | ❎ | String | Determine what Royal says Upon giving you a Package of Vermin. |
+| Limoncello_Charge | ❎ | String | Determines what Royal says upon summoning his Ship. |
+| LeshyStop | ❎ | String | Determines What Leshy says upon stopping the movement of the Limoncello. |
+| Limoncello_Intro | ❎ | String | Determines what Royal says upon placing down the Limoncello. |
+| Limoncello_Mutinee | ❎ | String | Determines what Royal says when his crew jump off his ship. |
+| Limoncello_NoCards | ❎ | String | Determines what Royal says when all of his crew are gone. |
+| Limoncello_Sunk | ❎ | String | Determines what Royal says when his ship sinks into the Sea. |
+| Defeated | ❎ | String | Determines what Royal says upon his defeat. |
+| Farewell | ❎ | String | Determines what Royal says PreCredits Roll. |
+
+### Dialogue Example
+
+An Example Boss Dialogue file is as follows:
+
+```json
+{
+    "FileName": "KEVIN CLICK THIS!", // Defines the Dialogue Set
+    "Description": "MAKES THE BOSSES KNOW KEVIN!", // Describes what the Dialogue Set is described with
+    "Prospector": { // Starts Prospectors Dialogue
+        "BeforePickaxe": "Why do you always forget, KEVIN!", // Replaces the Prior Pickaxe Swing Dialogue
+        "AfterPickaxe": "TOO BAD, SO SAD, KEVIN!", // Replaces After Pickaxe Swing Dialogue
+        "IfNoGold": "Damn, you remembered, I did not expect this!", // Replaces No Gold After Pickaxe Swing Dialogue
+        "MuleKilled": "NOT MY MULE! WHY, KEVIN, WHY?" // Replaces Mule Death Dialogue
+    },
+    "Angler": { // Starts the Angler Set
+        "GoFish": "FISH A NEW CARD!", // Replaces The Go Fish Dialogue
+        "AimingHook": "THIS ONE SHALL DO!", // Replaces the Hook Aim Dialogue
+        "EasyChoose": "I TAKE THIS LITTLE FISHIE", // Replaces Chosen Dialogue
+        "HookPull": "DID YOU REALLY JUST DO THAT?" // Replaces Hook Pull Dialogue
+    },
+    "TrapperTrader": {
+        "PrePhase2": "GOODBYE KEVIN *TRAP SHUTS*", // Replaces Prephase 2 Dialogue
+        "Phase2": "HELLO KEVIN *BELL DINGS*", // Replaces Phase 2 Dialogue
+        "PreTrade": "I SHALL TAKE THOSE FINE PELTS!", // Replaces PreTrade Dialogue
+        "Trade": "CHOOSE THE BEST, KEVY BOY!", // Replaces Trade Dialogue
+        "PostTrade": "I WOULD HAVE CHOSEN BETTER, KEVIN!" // Replaces Post Trade Dialogue
+    }
+}
+```
 
 ## Cards
 
@@ -137,116 +248,5 @@ To go more in depth Here's how an example deck file would look like.
       ]
     }
   ]
-}
-```
-
-## Boss Dialogue
-
-Boss Dialogue is a separated API that allows you to Change the Base Games Boss Dialogue for any Boss in KCM. The File's Extension is `.json` and Suffixed with _bd. The following are the Basic Fields.
-
-| Field | Is Required? | Field Type | What does this do? |
-| - | - | - | - |
-| Filename | ✅ | String | Determines what the screen will call the Dialogue |
-| Description | ✅ | String | This is a Basic Description of what the Dialogue Mode will do displays under the FileName in Game |
-| Prospector | ❎ | Object | Allows you to change any of the Prospectors Lines. See the Prospector Dialogue Section. |
-| Angler | ❎ | Object | Allows you to change any of the Angler's Lines. See the Angler Dialogue Section. |
-| TrapperTrader | ❎ | Object | Allows you to change any of the Trapper/Trader Lines. See the Trapper/Trader Dialogue Section. |
-| Leshy | ❎ | Object | Allows you to change any of Leshy's Lines. See the Leshy Dialogue Section. |
-| Royal | ❎ | Object | Allows you to change any of Royal's Lines. See the Royal Dialogue Section. |
-
-### Prospector Dialogue
-
-| Field | Is Required? | Field Type | What does this do? |
-| - | - | - | - |
-| PreIntro | ❎ | String | Determines what Leshy says pre introduction to the Prospector. |
-| Intro | ❎ | String | Determines what The Prospector says when Introducing Himself. |
-| BeforePickaxe | ❎ | String | Determines what the Prospector says before hitting your cards with his pickaxe. |
-| AfterPickaxe | ❎ | String | Determines what the Prospector says after turning your cards into Gold. |
-| IfNoGold | ❎ | String | Determines what the Prospector says if there is no Gold on field after swinging the Pickaxe. |
-| MuleKilled | ❎ | String | Determines what the Prospector will say when his Trusty Mule Perishes. |
-
-### Angler Dialogue 
-
-| Field | Is Required? | Field Type | What does this do? |
-| - | - | - | - |
-| PreIntro | ❎ | String | Determines what Leshy says pre introduction to the Angler. |
-| Intro | ❎ | String | Determines what The Angler says when Introducing Himself. |
-| GoFish | ❎ | String | Determines what the Angler says before using the Hook Mechanic. (And when placing the Great Whites IIRC) |
-| AimingHook | ❎ | String | Determines what the Angler says when preparing to pull one of your cards to his side. |
-| EasyChoose | ❎ | String | Determines what the Angler says after choosing a card he wishes to pull to the other side. |
-| HookPull | ❎ | String | Determines what the Angler says Upon pulling one of your card's to his side. |
-
-### TraperTrader Dialogue 
-
-| Field | Is Required? | Field Type | What does this do? |
-| - | - | - | - |
-| PreIntro | ❎ | String | Determines what Leshy says pre introduction to the Trapper. |
-| Intro | ❎ | String | Determines what The Trapper says when Introducing Himself. |
-| PrePhase2 | ❎ | String | Determines what The Trapper says Pre switch to Phase 2. |
-| Phase2 | ❎ | String | Determines what the Trader says upon switch to Phase 2. |
-| PreTrade | ❎ | String | Determines what the Trader says Pre Pelt Trade. |
-| Trade | ❎ | String | Determines what the Trader says during the Trade. |
-| PostTrade | ❎ | String | Determines what the Trader says Post Trade. |
-
-### Leshy Dialogue 
-
-| Field | Is Required? | Field Type | What does this do? |
-| - | - | - | - |
-| Intro | ❎ | String | Determines what Leshy says when Introducing Himself. |
-| AddCandle | ❎ | String | Determines what Leshy says when he cheats himself a Third Candle. |
-| Deathcards_Intro | ❎ | String | Determines what Leshy says when Introducing the Deathcards at the beginning of Phase 2 |
-| Deathcards_Outro | ❎ | String | Determines what Leshy says when Phase 2 Ends. |
-| PreMoon | ❎ | String | Determines what Leshy says Prior to Placing the Moon. |
-| MoonPlaced | ❎ | String | Determines what Leshy says Upon Placing the Moon. |
-| StinkyMoon | ❎ | String | Determines what Leshy says when a Stinky card is placed against the Moon. |
-| MoonDestroyed | ❎ | String | Determines what Leshy says when the Moon is Destroyed. |
-
-### Royal Dialogue
-
-| Field | Is Required? | Field Type | What does this do? |
-| - | - | - | - |
-| LeshyConfusion | ❎ | String | Determines what Leshy says upon sighting Royals skull instead of his Normal Skull. |
-| WakeUp | ❎ | String | Determines what Royal's Skull says upon Awakening. |
-| PreIntro | ❎ | String | Determines What Leshy says pre Introduction to Royal. |
-| Intro | ❎ | String | Determines what Royal says when Introducing Himself. |
-| Cannons | ❎ | String | Determines what Royal says Upon placing the Cannons. |
-| CannonFire | ❎ | String | Determines what Royal says Upon Firing the Cannons. |
-| Rodents | ❎ | String | Determine what Royal says Upon giving you a Package of Vermin. |
-| Limoncello_Charge | ❎ | String | Determines what Royal says upon summoning his Ship. |
-| LeshyStop | ❎ | String | Determines What Leshy says upon stopping the movement of the Limoncello. |
-| Limoncello_Intro | ❎ | String | Determines what Royal says upon placing down the Limoncello. |
-| Limoncello_Mutinee | ❎ | String | Determines what Royal says when his crew jump off his ship. |
-| Limoncello_NoCards | ❎ | String | Determines what Royal says when all of his crew are gone. |
-| Limoncello_Sunk | ❎ | String | Determines what Royal says when his ship sinks into the Sea. |
-| Defeated | ❎ | String | Determines what Royal says upon his defeat. |
-| Farewell | ❎ | String | Determines what Royal says PreCredits Roll. |
-
-### Dialogue Example
-
-An Example Boss Dialogue file is as follows:
-
-```json
-{
-    "FileName": "KEVIN CLICK THIS!", // Defines the Dialogue Set
-    "Description": "MAKES THE BOSSES KNOW KEVIN!", // Describes what the Dialogue Set is described with
-    "Prospector": { // Starts Prospectors Dialogue
-        "BeforePickaxe": "Why do you always forget, KEVIN!", // Replaces the Prior Pickaxe Swing Dialogue
-        "AfterPickaxe": "TOO BAD, SO SAD, KEVIN!", // Replaces After Pickaxe Swing Dialogue
-        "IfNoGold": "Damn, you remembered, I did not expect this!", // Replaces No Gold After Pickaxe Swing Dialogue
-        "MuleKilled": "NOT MY MULE! WHY, KEVIN, WHY?" // Replaces Mule Death Dialogue
-    },
-    "Angler": { // Starts the Angler Set
-        "GoFish": "FISH A NEW CARD!", // Replaces The Go Fish Dialogue
-        "AimingHook": "THIS ONE SHALL DO!", // Replaces the Hook Aim Dialogue
-        "EasyChoose": "I TAKE THIS LITTLE FISHIE", // Replaces Chosen Dialogue
-        "HookPull": "DID YOU REALLY JUST DO THAT?" // Replaces Hook Pull Dialogue
-    },
-    "TrapperTrader": {
-        "PrePhase2": "GOODBYE KEVIN *TRAP SHUTS*", // Replaces Prephase 2 Dialogue
-        "Phase2": "HELLO KEVIN *BELL DINGS*", // Replaces Phase 2 Dialogue
-        "PreTrade": "I SHALL TAKE THOSE FINE PELTS!", // Replaces PreTrade Dialogue
-        "Trade": "CHOOSE THE BEST, KEVY BOY!", // Replaces Trade Dialogue
-        "PostTrade": "I WOULD HAVE CHOSEN BETTER, KEVIN!" // Replaces Post Trade Dialogue
-    }
 }
 ```
