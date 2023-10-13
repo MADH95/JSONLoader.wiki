@@ -23,7 +23,31 @@ All Enums (Including mods): https://github.com/SaxbyMod/SabyModEnums/wiki
 
 Configils Wiki: https://docs.google.com/document/d/1QLAfomaTcatm-foU2P1ZoqGQFFvhCfmEnN4jIxAWceQ/edit?usp=sharing
 
-For those using animated portraits i recommend making a Gif in https://www.pixilart.com/draw and downloading as sprite sheet! 
+For those using animated portraits I recommend making a Gif in https://www.pixilart.com/draw and downloading as sprite sheet! 
+
+## Animated Portraits
+
+Animated Portraits is a Separated API that allows you to make Animated Card Portraits. For example You can make a Bee look like it's flying by making a sheet of frames each frame being a 114x94 and if you do it well enough it will look like it is Actually Moving. This file is stored in a `.json` and needs No suffix for Filtering.
+
+| Field | Is Required? | Field Type | What does this do? |
+| - | - | - | - |
+| CardName | ✅ | String | When a Card Name is entered what is stored within this file is applied to it a Card Name should be `GUID_Name`. |
+| Spritesheet | ✅ | String | This indicates which file the Spritesheet is stored within. |
+| FrameRate | ❎ | Integer | Determines the FPS The sheet displays with. |
+| FrameCount | ❎ | Integer | Determines the amount of flames that are in the sheet. |
+| HasPause | ❎ | Boolean | Determines whether the Playback has a Pause within it. |
+| PauseTime | ❎ | Integer | Determines how long the Playback will Pause for when HasPause is Enabled. |
+
+### Example Animated Portraits JSON 
+
+```json
+{
+  "CardName": "Goat", // Card applied to is Black Goat
+  "Spritesheet": "MaidGoatAnim.png", // Sheet File Chosen
+  "FrameRate": 20, // Runs at 20FPS
+  "FrameCount": 10 // Sheet has 10 Frames.
+}
+```
 
 ## Boss Dialogue
 
