@@ -235,6 +235,37 @@ Note: Non-Required Property's when not included Typically will default to not be
 }
 ``` 
 
+## Card Packs
+
+This is a Seperated API that allows you to enable or disable Cardpacks via KCM. This file is a `.jlpk` and has no Suffix.
+
+| Field | Is Required? | Field Type | What does this do? |
+| - | - | - | - |
+| Title | ✅ | String | This determines what your Cardpack is called/What the cardpack is called. |
+| Description | ✅ | String | This determines what the Game displays as a Short discriptor of what the Cardpack Contains. |
+| ModPrefix | ✅ | String | This determines what GUID the cards within the Pack share for example with `JSON` it will contain all cards with the GUID of `JSON`. |
+| PackArt | ❎ | String | This determines what file the Package icon is stored in, The API automatically makes one if this is not included in the JLPK file. Image is a 46x74 File. |
+| ValidFor | ❎ | String-Array | Determines what Temples KCM Menus this pack applies to the following are the Pack Enums. MagnificusPack, GrimoraPack, P03Pack, and LeshyPack |
+| SplitPackByCardTemple | ❎ | Boolean | Determines whether your pack is split into multiple packs based on what Temple the cards within are a Part of. For Example if you have 5 Cards of Leshy, 20 Cards of P03, 10 Cards of Magnificus, and 3 Cards of Grimora it will Split them into 4 Packs for each Temple so One pack of 5, 20, 10, and 3. |
+
+### Card Pack Example
+
+```json
+{
+  "Title": "Guild Of The Aztecs", // Sets the Title to `Guild Of The Aztecs`
+  "Description": "This is the Guild of Cards created by the Aztec's for your playing Experience.", // Determines the Descriptor of your CardPack.
+  "ModPrefix": "AZTEC", // Determines what GUID this applies towards.
+  "PackArt": "AZTECIAN_Pack_Icon.png", // Determines the File the Pack Art is a Part of.
+  "validFor": [ // Sets this pack to be Valid for all Temples.
+    "LeshyPack",
+    "P03Pack",
+    "GrimoraPack",
+    "MagnificusPack"
+  ],
+  "SplitPackByCardTemple": true // Makes it so the Pack is split into 4 Packs based on Temple.
+}
+```
+
 ## Starter Decks
 
 Starter Decks are Practically one of the Easiest things you can make In Jsonloader. They can have any amount of cards within them but a Strict Minimum of 3 Cards. To Setup make a new `.jldr2` File with the Suffix of `_deck` and then make the json using the following Fields:
