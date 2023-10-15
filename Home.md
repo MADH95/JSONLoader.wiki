@@ -1,14 +1,15 @@
 # Jsonloader Wiki
 
 ## Generators
+
 Heres a List of Generators for JSONLoader and a bunch of good stuff to go along with it:
 
 | Generator | File Extension | Link | Extra Stuff |
 |:-|:-|:-|:-|
-| Animated Portraits | .json | https://tinyurl.com/Animjsons | Requires: https://inscryption.thunderstore.io/package/KellyBetty/SpritesheetAPI/ |
-| Boss Dialogue | _bd.json | https://tinyurl.com/BDGenerator | Requires: https://inscryption.thunderstore.io/package/KellyBetty/JSON_Boss_Dialogue/ |
+| Animated Portraits | .json | https://tinyurl.com/Animjsons | Requires: <https://inscryption.thunderstore.io/package/KellyBetty/SpritesheetAPI/> |
+| Boss Dialogue | _bd.json | https://tinyurl.com/BDGenerator | Requires: <https://inscryption.thunderstore.io/package/KellyBetty/JSON_Boss_Dialogue/> |
 | Cards | .jldr2 | https://tinyurl.com/JsonCardMaker5 |
-| Custom Card Packs | .jlpk | https://tinyurl.com/jlpkgen2 | Requires: https://inscryption.thunderstore.io/package/Infiniscryption/Pack_Management_API/ |
+| Custom Card Packs | .jlpk | https://tinyurl.com/jlpkgen2 | Requires: <https://inscryption.thunderstore.io/package/Infiniscryption/Pack_Management_API/> |
 | Encounters | _encounter.jldr2 | http://tinyurl.com/JsonEncountersV5 |
 | Gramophone Tracks | _gram.jldr2 | https://tinyurl.com/GramophoneJLDR2 |
 | Languages | Something Insert Later | https://tinyurl.com/CustomLanguageJsonGenerator |
@@ -21,11 +22,13 @@ Heres a List of Generators for JSONLoader and a bunch of good stuff to go along 
 
 ### Extra Stuff
 
-All Enums (Including mods): https://github.com/SaxbyMod/SabyModEnums/wiki
+All Enums (Including mods): <https://github.com/SaxbyMod/SabyModEnums/wiki>
 
-Configils Wiki: https://docs.google.com/document/d/1QLAfomaTcatm-foU2P1ZoqGQFFvhCfmEnN4jIxAWceQ/edit?usp=sharing
+Configils Wiki: <https://docs.google.com/document/d/1QLAfomaTcatm-foU2P1ZoqGQFFvhCfmEnN4jIxAWceQ/edit?usp=sharing>
 
-For those using animated portraits I recommend making a Gif in https://www.pixilart.com/draw and downloading as sprite sheet! 
+For those using animated portraits I recommend making a Gif in <https://www.pixilart.com/draw> and downloading as sprite sheet! 
+
+Official JSONLoader Wiki: <https://github.com/MADH95/JSONLoader/wiki>
 
 ## Animated Portraits
 
