@@ -56,7 +56,7 @@ Animated Portraits is a Separated API that allows you to make Animated Card Port
 
 ## Boss Dialogue
 
-Boss Dialogue is a separated API that allows you to Change the Base Games Boss Dialogue for any Boss in KCM. The File's Extension is `.json` and Suffixed with _bd. The following are the Basic Fields.
+Boss Dialogue is a separated API that allows you to Change the Base Games Boss Dialogue for any Boss in KCM. The File's Extension is `.json` and Suffixed with `_bd`. The following are the Basic Fields.
 
 | Field | Is Required? | Field Type | What does this do? |
 | - | - | - | - |
