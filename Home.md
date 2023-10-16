@@ -12,7 +12,7 @@ Heres a List of Generators for JSONLoader and a bunch of good stuff to go along 
 | Custom Card Packs | .jlpk | https://tinyurl.com/jlpkgen2 | Requires: <https://inscryption.thunderstore.io/package/Infiniscryption/Pack_Management_API/> |
 | Encounters | _encounter.jldr2 | http://tinyurl.com/JsonEncountersV5 |
 | Gramophone Tracks | _gram.jldr2 | https://tinyurl.com/GramophoneJLDR2 |
-| Languages | Something Insert Later | https://tinyurl.com/CustomLanguageJsonGenerator |
+| Languages | _language.jldr2 | https://tinyurl.com/CustomLanguageJsonGenerator |
 | Masks | _mask.jldr2 | https://tinyurl.com/MaskJsonGeneratorV2 |
 | Mod Manifests | .json | https://tinyurl.com/EasyuseManifestMakerTS | Required for uploading your mod to Thunderstore |
 | Sigils | _sigil.jldr2 | https://tinyurl.com/IKnowWhatImDoingConfigils4 |
