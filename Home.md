@@ -534,7 +534,7 @@ There are a few things to note from that example:
 1. You don't need to put quotation marks around the line Leshy is going to say.
 2. The "Wait" dialogue code is still usable with Leshy's lines.
 
-# Emotions
+### Emotions
 All of the base game's talking cards have more than one emotion. Emotions are exactly what they sound like: Different facial expressions for a character to convey different emotions.
 
 For those who care about this: Emotions are a C# `enum` in the game's code. This means each item has a numeric value associated with them.
@@ -557,7 +557,7 @@ There's another item in the Emotion enum, "None", but you should probably not us
 To learn how to add emotions, see [this section](#adding-emotions).
 To learn how to use emotions, see [this section](#using-emotions).
 
-### Adding Emotions
+#### Adding Emotions
 You can include new Emotions for your card by adding them to the "emotions" array in your JSON file. This is what that should look like:
 
 ```json
@@ -585,7 +585,7 @@ In the example above, a new emotion is added, "Anger", which changes the sprites
 
 The "emotion" field should contain the name of a valid emotion. (See the table above!)
 
-#### "Do I have to replace every sprite?"
+##### "Do I have to replace every sprite?"
 You don't have to replace every single sprite when you make an emotion!
 
 You can change only the fields you want to, and leave out the fields you don't want to change. The fields you leave out are ignored, and they "default" to the Neutral emotion's sprites for those fields.
@@ -612,14 +612,14 @@ In that example above, only the sprites for the eyes and eye emission are change
 
 If you're still confused about how this works, I advise you use the JSON Generator I linked above. I wrote the schema for it myself, and it should help you with creating emotions (and everything else). You can even choose to toggle optional fields on and off, which is specially handy for emotions!
 
-#### Side Note: Reusing Images
+##### Side Note: Reusing Images
 *"I want to re-use the same image multiple times! Will that affect performance?"*
 
 This mod implements a little texture cache, so an image is always only loaded once regardless of how many times you use it in your JSON file. Because of this, you *don't* have to worry about using the same image multiple times.
 
 This means if you *really want* to use the same image for a character's eyes across multiple emotions (and even across multiple characters), you can do so without fear of it affecting performance. 
 
-#### Side Note: Empty Texture
+##### Side Note: Empty Texture
 You can add an 'empty'/fully transparent texture to a field if you wish, 'hiding' that field. This mod adds shorthand for that: "\_" (an underscore) in the image field.
 
 Here's an example:
@@ -643,7 +643,7 @@ This is very useful for eye-centric emissions.
 
 This has lot of other uses: Hiding the emission altogether, hiding a character's eyes or mouth for a given emotion, et cetera.
 
-### Using Emotions
+#### Using Emotions
 You can change your character's emotion in their dialogue lines with the dialogue code `[e:x]`, where 'x' is the name of an emotion. You can look at the table above for the names of all the available emotions.
 
 This mod adds patches to make the emotion names not case-sensitive, which means the following lines are all equally valid:
