@@ -272,6 +272,35 @@ This is a Seperated API that allows you to enable or disable Cardpacks via KCM. 
 }
 ```
 
+## Gramophone Tracks
+
+Gramophone Tracks are the Second Easiest thing to make within JSONLoader, Only seconded to Starter Decks due to needing to make or obtain a Music Track. This file should end with `.json` and have the suffix of `_gram`.
+
+| Field | Is Required? | Field Type | What does this do? |
+| - | - | - | - |
+| Prefix | ✅ | String | Determines what mod/id the track should be labled as Coming from. |
+| Tracks | ✅ | String Array | Determines What tracks should be loaded in from this file. |
+| Track | ✅ | String | Determines what the name of the Audio file to be loaded in (Goes in the Tracks String Array). File must be a `.mp3`, `.wav`, `.ogg`, `.aiff`, `.aif` |
+| Volume | ❎ | Integer | Determines what the volume of the track should be, Any Integer between 0 and 1 works such as 0.5 which makes the track play at half volume. |
+
+### Gramophone Example
+
+```json
+{
+  "Prefix": "Saxby", // Defines what mod the track comes from.
+  "Tracks": [ // Loads Tracks within the Brackets
+    { // Loads in a `.wav` track at half Volume
+      "Track": "TestTrackA.wav",
+      "Volume": 0.5
+    },
+    { // Loads in a `.mp3` track at full Volume
+      "Track": "TestTrack2.mp3",
+      "Volume": 1
+    }
+  ]
+}
+```
+
 ## Talking Cards
 
 Here you'll find instructions on how to make your own talking card with JSONCardLoader.
