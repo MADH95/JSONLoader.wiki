@@ -7,7 +7,7 @@ Heres a List of Generators for JSONLoader and a bunch of good stuff to go along 
 | Generator | File Extension | Link | Extra Stuff |
 |:-|:-|:-|:-|
 | Animated Portraits | .json | https://tinyurl.com/Animjsons | Requires: <https://inscryption.thunderstore.io/package/KellyBetty/SpritesheetAPI/> |
-| Boss Cards | _giant.jldr2 | https://tinyurl.com/GiantCardsMaker | Requires: <https://inscryption.thunderstore.io/package/Cevin2006/GiantCardAPI/> |
+| Boss Cards | _giant.json | https://tinyurl.com/GiantCardsMaker | Requires: <https://inscryption.thunderstore.io/package/Cevin2006/GiantCardAPI/> |
 | Boss Dialogue | _bd.json | https://tinyurl.com/BDGenerator | Requires: <https://inscryption.thunderstore.io/package/KellyBetty/JSON_Boss_Dialogue/> |
 | Cards | .jldr2 | https://tinyurl.com/JsonCardMaker5 |  |
 | Custom Card Packs | .jlpk | https://tinyurl.com/jlpkgen2 | Requires: <https://inscryption.thunderstore.io/package/Infiniscryption/Pack_Management_API/> |
