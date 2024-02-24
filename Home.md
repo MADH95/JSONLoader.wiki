@@ -283,7 +283,6 @@ This is a Seperated API that allows you to enable or disable Cardpacks via KCM. 
 * when making encounters with custom cards, the internal name is used (including prefixes, ex: IGCC_Boar)
 
 #### How every piece works individually: 
-<details> <summary> show/hide </summary>
 
 | Part  | Description | Example|
 | ------------- |:-------------:| :-------------:| 
@@ -301,10 +300,7 @@ This is a Seperated API that allows you to enable or disable Cardpacks via KCM. 
 |difficultyReq|What level should the "difficultyReplacement" card replace the originally defined card (works on node level and challenge skulls).| "difficultyReq": 16|
 |difficultyReplacement| What card should replace the originally defined card, when the player reaches the specified "difficultyReq" level. 
 
-</details>
-
-#### map enums:
- <details> <summary> show/hide </summary>
+#### Map Enums:
 
 | Internal  | In-game | Boss' map|
 | ------------- |:-------------:| :-------------:| 
@@ -317,11 +313,7 @@ This is a Seperated API that allows you to enable or disable Cardpacks via KCM. 
 
 Unless you have mods that allow battles before the final boss, Midnight, Midnight_Ascension and Pirateville are redundant.
 
-
-</details> 
-
 #### Example:
-<details> <summary> show/hide </summary>
 
 ```
 {
@@ -429,7 +421,6 @@ Unless you have mods that allow battles before the final boss, Midnight, Midnigh
 
 }
 ```
-</details>
 
 ## Gramophone Tracks
 
