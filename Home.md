@@ -450,6 +450,45 @@ Gramophone Tracks are the Second Easiest thing to make within JSONLoader, Only s
   ]
 }
 ```
+## Starter Decks
+
+Starter Decks are Practically one of the Easiest things you can make In Jsonloader. They can have any amount of cards within them but a Strict Minimum of 3 Cards. To Setup make a new `.jldr2` File with the Suffix of `_deck` and then make the json using the following Fields:
+
+| Field | Is Required? | Field Type | What does this do? |
+| - | - | - | - |
+| decks | ✅ | Object | This is what your starter deck is stored in, Essentially the Field's parent. |
+| name | ✅ | String | This is what the starter deck will be called. |
+| iconTexture | ✅ | String | This is the Image that will be displayed upon the deck. It is a 35x44 Texture. |
+| cards | ✅ | String-Array | This Array will determine what cards are in the deck. You can find a List of all options from the base game here: https://github.com/SaxbyMod/SabyModEnums/wiki/Card-Names-Wiki |
+
+### Example Deck
+
+To go more in depth Here's how an example deck file would look like.
+
+```json
+{
+  "decks": [ // Manages All decks within the file
+    { // Registers Test Deck A
+      "name": "TestDeckA", // Names Test Deck A
+      "iconTexture": "TestDeckA.png", // Gives Test Deck A an Texture
+      "cards": [ // Manages Deck A's Cards
+        "AboveCurve", // Places Curve Hopper into the Deck
+        "AnnoyTower", // Places Annoy FM into the Deck
+        "DUMMY_5-5" // Places the Dummy from Act 2 Into the Deck
+      ]
+    },
+    { // Registers Test Deck B
+      "name": "TestDeckB", // Names Test Deck B
+      "iconTexture": "TestDeckB.png", // Gives Test Deck B an Icon
+      "cards": [ // Manages Deck B's Cards
+        "Goat", // Adds the Black Goat to the Deck
+        "Moose", // Adds the Moose Buck to the Deck
+        "Grizzly" // Adds the Grizzly to the Deck.
+      ]
+    }
+  ]
+}
+```
 
 ## Talking Cards
 
@@ -846,43 +885,3 @@ If you prefer, you can use the numeric value associated with an emotion instead 
 **A:** Please double check your file and make sure you didn't make any mistakes with the JSON syntax.
 
 There are multiple JSON validator tools you can use online that catch syntax errors and things of the sort. A favorite of mine is [JSONLint](https://jsonlint.com/).
-
-## Starter Decks
-
-Starter Decks are Practically one of the Easiest things you can make In Jsonloader. They can have any amount of cards within them but a Strict Minimum of 3 Cards. To Setup make a new `.jldr2` File with the Suffix of `_deck` and then make the json using the following Fields:
-
-| Field | Is Required? | Field Type | What does this do? |
-| - | - | - | - |
-| decks | ✅ | Object | This is what your starter deck is stored in, Essentially the Field's parent. |
-| name | ✅ | String | This is what the starter deck will be called. |
-| iconTexture | ✅ | String | This is the Image that will be displayed upon the deck. It is a 35x44 Texture. |
-| cards | ✅ | String-Array | This Array will determine what cards are in the deck. You can find a List of all options from the base game here: https://github.com/SaxbyMod/SabyModEnums/wiki/Card-Names-Wiki |
-
-### Example Deck
-
-To go more in depth Here's how an example deck file would look like.
-
-```json
-{
-  "decks": [ // Manages All decks within the file
-    { // Registers Test Deck A
-      "name": "TestDeckA", // Names Test Deck A
-      "iconTexture": "TestDeckA.png", // Gives Test Deck A an Texture
-      "cards": [ // Manages Deck A's Cards
-        "AboveCurve", // Places Curve Hopper into the Deck
-        "AnnoyTower", // Places Annoy FM into the Deck
-        "DUMMY_5-5" // Places the Dummy from Act 2 Into the Deck
-      ]
-    },
-    { // Registers Test Deck B
-      "name": "TestDeckB", // Names Test Deck B
-      "iconTexture": "TestDeckB.png", // Gives Test Deck B an Icon
-      "cards": [ // Manages Deck B's Cards
-        "Goat", // Adds the Black Goat to the Deck
-        "Moose", // Adds the Moose Buck to the Deck
-        "Grizzly" // Adds the Grizzly to the Deck.
-      ]
-    }
-  ]
-}
-```
