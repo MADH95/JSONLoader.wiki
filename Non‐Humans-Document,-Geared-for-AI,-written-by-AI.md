@@ -1,951 +1,2918 @@
-# JSONLoader Nightly — The Complete Research Report
+# JSONLoader Nightly / JSONLoader 3 (Researched by ChatGPT AI)
 
-**Research date:** September 13, 2026 (updated September 14, 2026 EDT for release 0.1.3)
-**Researched by:** Perplexity Computer, from primary sources
+## Comprehensive Technical Research Report for Inscryption Mod Authors and Maintainers
 
-## The Research Questions
+**Research status:** This report is an expanded and corrected technical study of JSONLoader V1, JSONLoader V2, JSONLoader Nightly, and the developing JSONLoader 3 architecture. It incorporates the original research questions, the stable JSONLoader documentation, the Nightly documentation, the published release histories, the Nightly configuration model, the documented V1 and V2 content systems, and the source-level architecture examined during the research. It also expands the areas that were previously summarized too aggressively, especially function descriptions, schema generation, file loading, validation, image processing, compatibility, duplicate handling, JSON Editor usage, and the meaning of the major Nightly classes. Where the implementation has been directly examined, the report identifies that as source-level evidence. Where the documentation establishes a behavior, it is treated as documented behavior rather than inferred implementation. Where the exact maintainer rationale is unavailable, the report explicitly identifies the explanation as architectural interpretation rather than presenting it as an official statement.
 
-This report answers two requests, together:
-
-> **Question 1:** *"Research into JSONLoader Nightly and send back a detailed report of its structure, it's a Modding API for Inscryption."*
-
-> **Question 2:** *"In a user friendly manner… compare it to the original JSONLoader and JSONLoader2."*
-
-A third round added fourteen follow-up questions, all answered in this document:
-
-> **Question 3:** *"What do the Semantics of the class names mean, and why were they called that?"* — Part 8
->
-> **Question 4:** *"What does each Function in a given class do, in depth?"* — Part 9 (function-by-function reference)
->
-> **Question 5:** *"How does it differ from the current JSONLoader?"* — Part 2 (the linked [JSONCardLoader package](https://thunderstore.io/c/inscryption/p/MADH95Mods/JSONCardLoader/) is the V2 stable loader, "JSON Loader V2")
->
-> **Question 6 & 7:** *"How is the Wiki laid out, what does each topic cover? What does each topic cover in depth under the wiki?"* — Part 10
->
-> **Question 8:** *"What is the significance of the new Logo?"* — Part 11
->
-> **Question 9, 10, 11:** *"Will I need to update my mod to ensure compatibility? Will older mods remain compatible? How can I ensure my mod remains compatible?"* — Part 12 (FAQ)
->
-> **Question 12:** *"What does Nightly entail?"* — Part 1 and Part 12
->
-> **Question 13:** *"What does Nightly offer that the current JSONLoader doesn't?"* — Part 2 and Part 12
->
-> **Question 14:** *"How are Files Loaded? In-Depth please"* — Part 4 (the walkthrough) and Part 9 (the full journey, including the newest unreleased change)
->
-> **Question 15:** *"How do I use JSON-Editor in association with Nightly?"* — Part 12
->
-> **Question 16:** *"How does Nightly handle Duplicates?"* — Part 12
-
-So this document does three things: it explains **what JSONLoader Nightly is** in plain language a newcomer can follow, it **compares all three versions** of JSONLoader generation by generation, and it documents **how the Nightly is actually built** — down to what each class *and each function* in the source code does and how they cooperate.
-
-Everything below was verified against the actual source code and documentation, not summaries: the [MADH95/JSONLoader GitHub repository](https://github.com/MADH95/JSONLoader) — specifically the development branch [`Refactor-JSONLoader-3`](https://github.com/MADH95/JSONLoader/tree/Refactor-JSONLoader-3) (which is what the Nightly is built from), the stable [`master`](https://github.com/MADH95/JSONLoader) branch (JSONLoader2), the archived [v1.0.1 tag](https://github.com/MADH95/JSONLoader/tree/v1.0.1) (the original), the [Chaosyr/JSONCardLoaderWiki repository](https://github.com/Chaosyr/JSONCardLoaderWiki) (both wiki generations: the Nightly wiki — contents reviewed from a clone of the wiki repository, checked against its [Thunderstore](https://thunderstore.io/c/inscryption/p/MADH95Mods/JSON_and_CSV_Loader_Nightly/wiki/5766-home) and [GitHub](https://github.com/Chaosyr/JSONCardLoaderWiki/wiki) surfaces — and the older V2-era pages), and the [Thunderstore package pages](https://thunderstore.io/c/inscryption/p/MADH95Mods/JSON_and_CSV_Loader_Nightly).
+A particularly important correction is necessary concerning the Nightly version number. The currently indexed Thunderstore Nightly package page identifies **0.1.3** as the latest version available through that package listing, rather than 0.1.4. The same page describes Nightly as a preview of what is coming to JSONLoader and CSVLoader and points to the `Refactor-JSONLoader-3` development branch. Consequently, this report does not treat 0.1.4 as an independently verified current release. Where earlier Nightly source observations are discussed, they are identified as observations of the development implementation available at the time of examination rather than assumptions about every later build.
 
 ---
 
-# Part 0: Words You'll Need (The 60-Second Glossary)
+# 1. Executive summary
 
-If you're new to modding, these terms come up constantly. Quick, painless definitions:
+JSONLoader is an Inscryption modding framework that lets authors describe game content declaratively rather than implementing every content object directly in C#. A conventional C# mod might construct a game object through code, configure its fields, resolve its assets, and register it with the Inscryption API. JSONLoader moves much of that authoring work into data files that the loader interprets at runtime. The result is a pipeline in which a JSON document becomes an intermediate representation and is eventually converted into content understood by the underlying Inscryption modding API. This makes JSONLoader particularly useful for content-heavy mods because large collections of cards or related objects can be represented as data instead of requiring a separate C# implementation for each one. The system has nevertheless grown considerably beyond simple card creation, which is why the transition from V1 to V2 and then toward Nightly/JSONLoader 3 is best understood as an architectural evolution rather than merely a sequence of additional fields.
 
-- **Inscryption** — the card-based horror game by Daniel Mullins that all of this is for.
-- **Mod** — any fan-made addition that changes the game.
-- **JSON** — a plain-text format for describing data, written with curly braces: `{"name": "Bear", "attack": 2}`. Humans can read and write it in any text editor.
-- **BepInEx** — the "mod loader" framework that most Unity games (including Inscryption) use. It's the scaffolding that lets fan-made plugins be loaded into a game. A BepInEx install lives in a `BepInEx` folder next to the game, and mods go inside `BepInEx/plugins`.
-- **Plugin / DLL** — a mod written in C# that BepInEx loads. A DLL is the compiled file it comes as. "Plugin" and "mod" are used interchangeably here.
-- **InscryptionAPI** — [the community's official toolkit](https://github.com/InscryptionModding/InscryptionAPI) for adding content to the game. JSONLoader doesn't talk to the game directly; it talks to InscryptionAPI, which handles the game side. Every JSONLoader version depends on it.
-- **GUID** — a Globally Unique Identifier; a mod's registration name, like `Chaosyr.MADH95.Inscryption.JSON.CSVLoader`. It prevents different mods from clashing.
-- **Schema** — a rulebook that describes what a valid JSON file must look like: which fields exist, what types they are, what values are allowed.
-- **Linter** — a checker that reads a file and reports everything wrong with it (missing commas, bad values, misspelled field names) *before* anything breaks.
-- **Reflection** — a programming technique where code inspects itself at runtime: "look at this class, list all its fields, read the notes attached to them." JSONLoader Nightly leans on this heavily, and it's why its documentation is auto-generated.
-- **Harmony** — a library that lets mods rewrite or intercept game code while it runs. Used by the older JSONLoader versions for advanced features.
+The three major generations can be represented as follows:
 
-Keep these nearby — everything else builds on them.
+```text
+JSONLoader V1
+    |
+    | .jldr
+    | card-focused original format
+    v
+JSONLoader V2
+    |
+    | .jldr2
+    | API 2.x-era rewrite
+    | cards + many additional systems
+    v
+JSONLoader Nightly / JSONLoader 3
+    |
+    | V1/V2 compatibility
+    | V3 architecture
+    | CSV infrastructure
+    | generalized loader systems
+    v
+next-generation loader architecture
+```
+
+The most important conclusion is that **Nightly is not simply "JSONLoader 2.8."** The Nightly package itself describes the project as a preview of what is coming to JSONLoader and CSVLoader, and it identifies `Refactor-JSONLoader-3` as the development branch. The stable documentation likewise presents JSONLoader/API 3.0.0 as being on the horizon. This means that Nightly should be understood as a development architecture that is intended to become the basis of the next generation of JSONLoader. It can therefore contain both old-format compatibility and unfinished future-format infrastructure at the same time.
+
+The stable JSONCardLoader line, by contrast, represents the mature V2 ecosystem. Stable V2 accumulated support for cards, sigils, starter decks, tribes, encounters, Configils, talking cards, regions, items, localization-related features, and other systems over a long sequence of releases. Nightly is architecturally newer, but architectural newness does not automatically mean complete feature parity with every feature accumulated by V2. This distinction is critical when deciding whether to develop a released mod against stable JSONLoader, test a mod against Nightly, or directly participate in the JSONLoader 3 development process.
 
 ---
 
-# Part 1: What Is JSONLoader? The Story of Three Versions
+# 2. What JSONLoader actually is
 
-Inscryption mods are normally written in C# — real code, compiled, debugged, and re-verified every time the game or InscryptionAPI updates. JSONLoader exists so that **people who don't write code can still make Inscryption content**. You describe your card in a JSON text file, drop it in a folder, and the plugin builds it in-game for you.
+A beginner can think of JSONLoader as a translator, but that description becomes more useful when the stages of translation are made explicit. Your JSON file does not normally become an Inscryption runtime object in one operation. Instead, the loader has to locate the file, determine which format it represents, parse its contents, validate its structure, resolve referenced assets, construct a loader-side representation, and eventually convert that representation into something the Inscryption API can register or modify. Each stage exists because it solves a different problem. Separating those problems is one of the main architectural ideas behind the Nightly refactor.
 
-There have been three generations. The family tree:
+The basic relationship can therefore be visualized as:
 
-```
-JSONLoader V1 (2021)          "JSONCardLoader"
-│  .jldr files — cards only
-│
-└── JSONLoader V2 (2021–2024) "JSONLoader"  ← the stable version on Thunderstore today
-    │  .jldr2 files — cards, sigils, decks, tribes, encounters, talking cards, and more
-    │  can optionally read & convert old .jldr files
-    │
-    └── JSONLoader Nightly (2026)  "JSON and CSV Loader Nightly"
-         Preview of V3 — a from-scratch rebuild
-         Today: loads .jldr and .jldr2 cards, plus .jldr2 starter decks (0.1.3)
-         Coming: .jldr3 files and a CSV (spreadsheet) loader
+```text
+C# implementation
+    ↓
+Inscryption API
+    ↓
+CardInfo / other runtime objects
 ```
 
-One critical fact up front: **the Nightly is not an update to V2 — it's a replacement being built alongside it.** The development branch keeps V2's entire old codebase in the repo purely as a reference, but the Nightly plugin itself is brand-new code. Since release 0.1.1 it ships a small decoy DLL that stops the old stable JSONLoader from loading, so the two don't double-create your cards ([Nightly changelog](https://github.com/MADH95/JSONLoader/blob/Refactor-JSONLoader-3/JSONLoader3/CHANGELOG.md)).
+or, when JSONLoader is involved:
 
-## Version 1: The Original (2021)
+```text
+JSON
+    ↓
+JSONLoader
+    ↓
+Inscryption API
+    ↓
+CardInfo / other runtime objects
+```
 
-The first version, originally called **JSONCardLoader**, did exactly one thing: cards. You wrote a `.jldr` text file, placed it in a `Cards` folder beside the plugin's DLL, placed your art in an `Artwork` folder, and it became a playable card ([v1.0.1 README](https://github.com/MADH95/JSONLoader/tree/v1.0.1)).
+The JSON file is therefore not itself the game object. It is a declaration of what the author wants the game object to contain. JSONLoader interprets that declaration and determines how to construct or modify the underlying object. This distinction becomes especially important when discussing classes such as `CardObject`, because `CardObject` is a loader-side representation rather than simply another name for `CardInfo`. It also explains why schema validation can succeed while runtime loading still fails: a schema can establish that the JSON is structurally appropriate, but it cannot by itself prove that every referenced card, ability, image, or game object actually exists.
 
-What it was like to use:
+A simplified pipeline is:
 
-- **Strict structure.** JSON files *had* to be in a `Cards` folder, art *had* to be in an `Artwork` folder, both beside the DLL. No flexibility.
-- **Nested sub-blocks.** Special behaviors were defined as little objects inside your card — an `"evolution"` section with its own name and turn count, a `"tail"` section, an `"iceCube"` section.
-- **Early limitations.** The very first release couldn't handle evolve, tail, or ice-cube cards at all; support came in later 1.x updates.
-- **No training wheels.** If your file was malformed, you got whatever error the game's parser felt like giving you.
+```text
+Your JSON file
+       |
+       v
+File discovery
+       |
+       v
+File-type identification
+       |
+       v
+JSON parsing
+       |
+       v
+Schema validation / linting
+       |
+       v
+Loader-specific object
+       |
+       v
+Image / asset resolution
+       |
+       v
+Conversion
+       |
+       v
+Inscryption API
+       |
+       v
+Game object
+```
 
-It worked, and an entire modding ecosystem grew around it. But anything beyond "a card" still required writing C#.
-
-## Version 2: The Big Expansion (2021 onward)
-
-V2 is the version that made JSONLoader the standard tool it is today ([V2 README](https://github.com/MADH95/JSONLoader/blob/master/README.md), [changelog](https://github.com/MADH95/JSONLoader/blob/master/CHANGELOG.md)):
-
-**A new file format: `.jldr2`.** Same idea, smarter layout. The nested sub-blocks got flattened onto the card itself — instead of an `"evolution"` object, you write `"evolveIntoName": "Bear"` and `"evolveTurns": 1` directly. A compatibility mode could optionally read old `.jldr` files, convert them to `.jldr2`, and write them back next to the originals — though the README cautions the conversion, especially of card name prefixes, wasn't guaranteed perfect.
-
-**Far more than cards.** Over its life V2 added sigils, starter decks, tribes, encounters, regions, masks, new languages and translations, talking cards, gramophone music, items, traits, power stats, and bottled cards.
-
-**Configils — sigils without code.** V2's superpower. A Configil is a sigil defined entirely in JSON: *when this trigger happens, run these actions* (`buffCards`, `transformCards`, `drawCards`, `damageSlots`, `changeAppearance`, `placeCards`, custom actions…), with a formula language called NCalc for anything fancier, and mod-registered custom variables and actions so other mods could extend it.
-
-**Unified references.** Vanilla abilities are written by plain name (`"Flying"`); modded ones as `ModGUID.Name` (like `"ATS.Deathburst"` for a sigil from the All the Sigils pack). Same convention for tribes, traits, special abilities, and stat icons. The Nightly keeps this system — and as of 0.1.2, its schemas can validate vanilla card-name references against base-game names, so the linter can flag a misspelled reference before the game ever sees it.
-
-**Quality of life.** Press **Shift+R** to reload your files without restarting the game; a hotkey to export in-game content back out as `.jldr2`; comments allowed inside JSON; fields case-insensitive (added by contributor James); errors that name the offending file and even suggest similarly-named cards and correctly-named fields (from 2.5.1 onward).
-
-**Error checking was still mostly manual.** V2 shipped reference JSON Schemas, but you validated by pasting your file into a website like [jsonschemavalidator.net](https://www.jsonschemavalidator.net) *before* launching the game. In-game failures gave console errors you decoded yourself.
-
-V2 now sits in **maintenance mode** — bug fixes only. The maintainer, Chaosyr (who took over at V2.7.0; the original author is MADH95), is spending new effort on V3.
-
-## Version 3 Nightly: The Rebuild (2026)
-
-Why rebuild something that works? Because V2 grew organically for years — each feature bolting more code onto one ever-expanding project — and a clean foundation is wanted before InscryptionAPI 3.0 arrives. The Nightly ([Thunderstore](https://thunderstore.io/c/inscryption/p/MADH95Mods/JSON_and_CSV_Loader_Nightly)) is that foundation, published as a prerelease so modders can test it early.
-
-The honest trade-off: **the Nightly currently does less than V2.** It fully supports `.jldr` and `.jldr2` cards and — as of the newest release — `.jldr2` starter decks; the other content types, the new `.jldr3` format, and the CSV loader are placeholders. The newest release — **0.1.3, published September 15 UTC / September 14 EDT, 2026** — switched the starter-deck scaffold on (the code sat dormant in 0.1.2 waiting for InscryptionAPI 2.24.1, which the Nightly now depends on), shipped the smarter file-finding fallback, and made the old C# API's fate official: it isn't coming (Parts 4 and 12 have the details). Per the maintainer, the release initially hit a Thunderstore rejection but was approved later the same day — it's now available on both GitHub Releases and Thunderstore. What the Nightly already does better is the *experience* — finding your files, checking them, and explaining mistakes — which is where the rest of this report goes.
+Nightly's importance is that it attempts to make many of these stages reusable. Instead of every content format independently implementing file discovery, schema generation, logging, image handling, and other support functions, the architecture moves those responsibilities toward shared infrastructure. V1, V2, V3, and CSV can then become format-specific consumers of that infrastructure. That is a much larger architectural change than adding another card property.
 
 ---
 
-# Part 2: Side-by-Side Comparison
+# 3. What "Nightly" means
 
-| | **JSONLoader (V1)** | **JSONLoader2 (V2)** | **JSONLoader Nightly (V3 preview)** |
-|---|---|---|---|
-| **Status** | Long replaced | Stable, maintenance mode (bug fixes only) | Active development, prerelease |
-| **File format** | `.jldr` | `.jldr2` (+ can optionally read/convert `.jldr`) | Reads `.jldr` and `.jldr2`; `.jldr3` and `.csv` planned |
-| **What you can make** | Cards only | Cards, sigils (Configils), decks, tribes, encounters, regions, masks, languages, talking cards, gramophone, items, traits… | Cards and starter decks (`.jldr`/`.jldr2`) today; the rest as V3 develops |
-| **Where files go** | Rigid `Cards` + `Artwork` folders beside the DLL | Anywhere in the plugins folder | Configurable search paths, scanned per-mod, set in config |
-| **Modded content references** | Handled separately from vanilla | Unified `GUID.Name` (e.g. `ATS.Deathburst`) | Same `GUID.Name` system |
-| **Checking your file** | Hope the console error helps | Manual: paste into an external schema-validator website | Automatic: built-in linter checks every file on load |
-| **When a file fails** | Often cryptic | Better — names the file, suggests fixes (since 2.5.1) | Skips just that file; reports file, field, problem, and fix |
-| **Schema/docs** | Hand-written, can drift | Shipped schemas, synced manually | Auto-generated from the code — rules and docs come from one source |
-| **Hot reload** | None | Shift+R reload, export hotkey | Not visible in the Nightly core as of this review |
-| **Sigils without code** | No | Yes — Configils | Not visible in the Nightly core as of this review |
-| **Settings** | Minimal | Config options incl. hotkeys, verbose logging | Expanded config: paths, schema location, three logging tiers, compatibility toggle |
-| **Built on** | InscryptionAPI 1.x | InscryptionAPI 2.x | InscryptionAPI 2.24 (readying for API 3.0) |
-| **Codebase** | Original | One ever-growing project | Clean rewrite, modular design; V2 kept as reference |
+"Nightly" should be interpreted as a development channel rather than as a synonym for "version 3 is finished." The current package explicitly describes itself as the Nightly version of JSONLoader and calls it "effectively a preview of whats to come to JSONLoader (and CSVLoader)." It points contributors toward the `Refactor-JSONLoader-3` branch and warns that the package's older embedded documentation may become outdated, with the Wiki being the more current documentation source. That wording is significant because it tells us how to interpret incomplete areas of the documentation. An empty V3 documentation section should not be silently converted into a claim that V3 is fully implemented.
 
-**Which one should you use?**
+The Nightly architecture therefore has three simultaneous characteristics. First, it is a preview of the future loader architecture. Second, it contains compatibility machinery intended to allow earlier JSONLoader data formats to continue being useful. Third, it is a development environment whose internal classes and methods can change while the refactor is underway. These three characteristics explain why Nightly can contain both mature-looking compatibility code and apparently unfinished V3 infrastructure. It also explains why a mod author should distinguish file-format compatibility from compiled C# API compatibility.
 
-- **Just playing mods:** stay on stable V2. The Nightly's own description calls it "a preview of what's to come."
-- **Making a card mod:** the Nightly is a genuinely nicer workshop — instant, specific error messages beat pasting files into a validator website, and your `.jldr2` files still work on stable V2. But since it's a prerelease, test against V2 too before publishing unless you deliberately target the Nightly.
-- **Making sigils, talking cards, encounters, and so on today:** you need V2 — those systems aren't reimplemented in the Nightly yet.
-- **Watching the future:** JSONLoader 3.0.0 lands before InscryptionAPI 3.0.0; `.jldr3` and the CSV loader follow; docs are moving to wiki systems on GitHub and Thunderstore ([Nightly README](https://github.com/MADH95/JSONLoader/blob/Refactor-JSONLoader-3/JSONLoader3/README.md)).
-
-The one-line story: **V1 proved cards-from-text-files could work, V2 made it the standard way to mod Inscryption, and the Nightly is rebuilding the foundation so the next era — instant error feedback, generated documentation, spreadsheet support — has somewhere solid to stand.**
+For C# developers, this distinction is especially important. A `.jldr2` document continuing to load only demonstrates that the Nightly loader can interpret that document and convert it into current runtime content. It does not prove that a DLL compiled against an old JSONLoader assembly can continue calling the same classes and methods. Data compatibility and binary compatibility are different contracts, and Nightly primarily provides the former.
 
 ---
 
-# Part 3: The Structure of the Nightly (Repository Layout)
+# 4. Nightly versus stable JSONLoader 2.7.0
 
-The Nightly is built from the [`Refactor-JSONLoader-3`](https://github.com/MADH95/JSONLoader/tree/Refactor-JSONLoader-3) branch of the [MADH95/JSONLoader repository](https://github.com/MADH95/JSONLoader). The solution file (`JSONLoader.sln`, verified) contains **three projects plus a wiki submodule** — 274 tree entries (files and folders) in total at 0.1.3, up from 258 at 0.1.2: the starter-deck trio went from dormant scaffold to live code, and the package gained five example files (four example cards and an example deck, all `_example`-suffixed so the loader skips them) plus eight example artwork images:
+The stable and Nightly projects should be thought of as serving different purposes. Stable JSONLoader 2.7.0 represents the mature V2 implementation and the feature set that accumulated throughout the V2 release series. Nightly represents the refactoring effort intended to provide the next architecture. The stable project therefore has the advantage of accumulated implementation maturity, while Nightly has the advantage of a more deliberately generalized architecture. Neither statement should be converted into the claim that one universally replaces the other.
 
-```
-JSONLoader/  (branch: Refactor-JSONLoader-3)
-├── JSONLoader.sln                # ties the three projects together
-├── README.md / CHANGELOG.md / LICENSE.md
-├── .run/                         # Rider IDE build configurations (TS-Build, TS-Build JSONLoader3)
-├── JSONCardLoaderWiki/           # git submodule → the project wiki
-│
-├── JSONLoader3/                  # ⭐ THE NEW V3 CORE (what the Nightly actually is)
-│   ├── JSONLoader3.cs            # plugin entry point (detailed in Part 4)
-│   ├── JSONLoader3.csproj        # build + Thunderstore packaging metadata
-│   ├── JSONLoaderNightlyLogo.ase # package logo (Aseprite source file)
-│   │
-│   ├── Cores/                    # per-format content support — one folder per file version
-│   │   ├── JSONLoaderV1Support/  #   handles .jldr  (each contains Objects/, Schemas/, Utilities/)
-│   │   ├── JSONLoaderV2Support/  #   handles .jldr2 (same three-part layout; also holds the
-│   │   │                         #   Starter Deck trio — dormant in 0.1.2, live since 0.1.3)
-│   │   ├── (CSVLoaderV1Support/Schemas/)    # csproj-declared placeholder, not yet a real folder
-│   │   └── (JSONLoaderV3Support/Schemas/)   # csproj-declared placeholder for future .jldr3
-│   │
-│   ├── Peripheral/               # shared machinery used by all Cores
-│   │   ├── FILE_Loader/          #   FindFiles.cs, LoadFiles.cs — discovery & dispatch
-│   │   ├── ImageHandling/        #   ScanImages.cs — artwork loading
-│   │   ├── JSON_LINT/            #   LintingTools.cs — the JSON linter (~75 KB, largest file)
-│   │   ├── JSON_SCHEMA/          #   LoadSchema.cs, WriteSchema.cs — schema generation/loading
-│   │   ├── Tooltip_Parser/       #   TooltipDisector.cs — decodes field validation rules
-│   │   └── XML_Parser/           #   ReadDocumentationFile.cs — reads the DLL's own docs
-│   │
-│   ├── Subperipheral/            # the startup & settings layer
-│   │   ├── JSONLoaderStartupPhase/Startup.cs
-│   │   └── JSONLoader_Configuration/DefineConfiguration.cs
-│   │
-│   ├── Dependencies/OldJSONLoader Shell/   # the compiled decoy DLL (see below)
-│   ├── Thunderstore-Package-Elements/       # icon, Card Names.md, Enums.md,
-│   │   └── plugins/Scripts/Examples/        #   example .jldr cards + example artwork
-│   └── TS-Build.bat              # Thunderstore packaging script
-│
-├── JSONLoaderOld/                # the legacy V1/V2 codebase, kept as reference
-│   ├── V1Code/                   #   V1 parser, data classes, utilities
-│   ├── V2Code/                   #   V2: encounters, tribes, regions, masks, talking cards,
-│   │                             #      languages, gramophone, hotkeys, starter decks…
-│   ├── Configils/                #   the JSON-sigil system (data classes, interpreter,
-│   │                             #      NCalc functions, Harmony patches)
-│   ├── API/JSONLoaderAPI.cs      #   C# API for other mods
-│   └── Thunderstore-Package-Elements/       # example .jldr2 content + reference schemas
-│
-└── JSONLoaderOld-ShellProject/   # builds the decoy "JSONLoader.dll"
-    └── Program.cs
+| Area | Stable JSONLoader 2.7.0 | Nightly / JSONLoader 3 |
+|---|---|---|
+| Primary purpose | Mature V2 loader | Next-generation architecture |
+| Main format | `.jldr2` | V1/V2 compatibility plus future V3/CSV infrastructure |
+| Stability target | Stable | Development/preview |
+| V1 support | Historical compatibility | Explicit compatibility layer |
+| V2 support | Mature implementation | Compatibility implementation |
+| V3 | Future | Development pathway |
+| CSV | Not the central stable format | Part of new architecture |
+| Schema tooling | Present | More explicitly generalized |
+| Linting | Present | Dedicated reusable infrastructure |
+| File discovery | Mature implementation | Explicit shared subsystem |
+| Image scanning | Existing loader capability | Generalized infrastructure |
+| Future extensibility | Accumulated feature set | Major architectural goal |
+
+The Nightly documentation explicitly separates support for different JSONLoader versions and includes dedicated sections for V1 and V2 while leaving V3 and CSV support areas as development documentation. This is strong evidence that Nightly is intended to provide a common framework around several generations rather than simply deleting the older formats. The same documentation provides configuration for separate JSON and CSV origins, which further demonstrates that CSV was designed into the architecture rather than added as an unrelated utility.
+
+The correct mental model is therefore not:
+
+```text
+V2 + extra features = V3
 ```
 
-## Why three projects?
+but:
 
-1. **`JSONLoader3`** is the Nightly itself — everything new. Output DLL: `JSON Loader v3.dll`.
-2. **`JSONLoaderOld`** is the entire V1/V2 codebase, preserved inside the repo. It's a reference library, not the active runtime path — the Nightly loads `.jldr` and `.jldr2` through its *own* new implementations in `Cores/`. Keeping the old code around matters for two reasons: porting features (Configils, talking cards, etc.) one at a time, and checking "how did V2 do this?" while building the replacement.
-3. **`JSONLoaderOld-ShellProject`** compiles to a DLL literally named `JSONLoader.dll` — the same filename as the old stable plugin — whose *only* behavior is logging a message that the old JSONLoader won't load while the Nightly is installed ([Program.cs](https://github.com/MADH95/JSONLoader/blob/Refactor-JSONLoader-3/JSONLoaderOld-ShellProject/Program.cs)). Because two plugins with the same GUID (`MADH.inscryption.JSONLoader`) can't both load, shipping this stub alongside the Nightly prevents the old version from double-creating every card. Changelog 0.1.1 ("Added a Shell so that when Nightly is installed we don't load JSONLoaderV2.7.0 or earlier") describes exactly this.
+```text
+Reusable loader infrastructure
+        +
+V1 support
+        +
+V2 support
+        +
+V3 support
+        +
+CSV support
+```
 
-## The three-part pattern inside every Core
-
-Every `Cores/<Something>Support/` folder uses the same internal layout, and understanding it makes the whole design click:
-
-- **`Schemas/`** — the *definition*. A plain C# class (`Card.cs`) with one public field per JSON field your file can contain. Each field carries two attachments: a documentation comment (the human explanation) and a custom `[Tooltip("…")]` attribute (the validation rules).
-- **`Utilities/`** — the *loader*. `CardUtils.cs` receives discovered files, sends them through schema generation and linting, and parses the survivors into values.
-- **`Objects/`** — the *builder*. `CardObject.cs` takes the parsed values and constructs an actual game object out of them, handing it to InscryptionAPI.
-
-Definition → checking → building. Each new content type V3 adds will follow this same recipe.
+That distinction explains why Nightly can be architecturally significant even in areas where stable V2 currently has more mature user-facing functionality.
 
 ---
 
-# Part 4: How the Nightly Actually Works — Class by Class
+# 5. The architecture of Nightly
 
-This is the heart of Question 1: the detailed structure. Follow along as one `.jldr2` file travels from your mod folder to a card in your game. (Everything in this section is from the actual source on the [Refactor-JSONLoader-3 branch](https://github.com/MADH95/JSONLoader/tree/Refactor-JSONLoader-3).)
+The early Nightly source examined during this research exposes an architecture broadly organized around components such as:
 
-## 4.1 `JSONLoader3` — The Front Door
-
-**File:** `JSONLoader3/JSONLoader3.cs`
-
-Every BepInEx plugin has one entry class, and this is the Nightly's. It declares three constants other mods rely on:
-
-- `PluginGuid = "Chaosyr.MADH95.Inscryption.JSON.CSVLoader"` — the mod's permanent registration name (the source comments promise changes would be announced in the changelog, since C# dependencies hang on it)
-- `PluginName = "JSON_and_CSV_Loader"`
-- `PluginVersion` — Major.Minor.Patch plus a packed nightly counter (e.g. nightly 0.1.3)
-
-When BepInEx loads the plugin, it calls `Awake()`, which does exactly two things:
-
-1. **Arms the startup phase** — hands the method `JSONLoaderStartupPhase()` to `AddJSONLoaderStartupPhase.Install()` (next class).
-2. Logs that the phase is armed.
-
-The real work happens later, in `JSONLoaderStartupPhase()`, which runs the entire pipeline in order:
-
-```
-DefineConfiguration.DefineConfigs(Config)      → load/create settings
-FindFiles.FindFilesToLoad()                    → discover files
-LoadFiles.LoadFoundFiles()                     → dispatch to the Cores
-… then log every card that loaded, by name
+```text
+Cores
+Peripheral
+Subperipheral
+FILE_Loader
+JSON_LINT
+JSON_SCHEMA
+JSONLoaderV1Support
+JSONLoaderV2Support
+JSONLoaderV3Support
+Plugin
 ```
 
-The class also owns **`FormatLogger`**, the Nightly's voice. Instead of calling BepInEx's logger directly, everything routes through `FormatLogger(level, source, message)`, which prints with ANSI color coding (built on the maintainer's own `Cecil.ANSI_Utils` color library) and mirrors into BepInEx's disk log file via its `DiskLogListener`. The levels, each with its own color and style:
+These names should not be interpreted as an immutable public API list. Nightly is explicitly a development branch, and the package documentation warns that older documentation may become outdated. The useful conclusion is instead that the architecture is attempting to separate responsibilities into layers. A file-loading component should not need to understand every card field, while a schema component should not need to know how BepInEx discovers the plugin. Likewise, a V1 compatibility component should not need to reinvent the general logging and filesystem systems.
 
-| Level | Look | Meaning | On by default? |
-|---|---|---|---|
-| Error | red, double-underline | something failed | yes |
-| Warning | yellow, underlined | something's off but might still work | yes |
-| Information | bold, ANSI-256 color | general progress | yes |
-| Debug | muted gray | internal detail | no — needs "Verbose Logging" |
-| AdditionalInformation | italic | deeper error explanations with references | no |
-| Summary | framed | per-property linting reports | no |
+The architecture can therefore be conceptualized as:
 
-That's why a normal user sees a clean console while a mod developer can crank up three extra levels of detail on demand.
-
-## 4.2 `AddJSONLoaderStartupPhase` — The Careful Timing
-
-**File:** `Subperipheral/JSONLoaderStartupPhase/Startup.cs`
-
-This small class solves a subtle problem. When a game boots, every plugin's `Awake()` runs in quick succession — and plugins that load content *during* `Awake()` sometimes race each other. The Nightly instead waits for exactly the right moment.
-
-How: Unity (the engine Inscryption runs on) has a "player loop" — the master to-do list the engine works through every frame and at startup, containing phases like `Initialization`, `Update`, and so on. This class:
-
-1. Reads the current player loop with `PlayerLoop.GetCurrentPlayerLoop()`.
-2. Builds a brand-new phase entry whose callback is `ExecuteStartupPhase`.
-3. Uses a recursive `InsertAfter()` method to splice that entry into the loop **immediately after Unity's `Initialization` phase** — per the changelog, this is intended to run after all plugins' `Awake()` work has resolved and before any `Start()` methods run.
-4. Writes the modified loop back with `PlayerLoop.SetPlayerLoop()`.
-
-A one-shot guard (`hasPhaseExecuted`) makes sure the phase runs exactly once, then removes itself from further consideration. If the insertion fails or the callback throws, you get a clear error instead of a silent broken load. For a new-user translation: *the Nightly politely waits until every other mod has unpacked its bags before it starts building your cards.*
-
-## 4.3 `DefineConfiguration` — The Settings
-
-**File:** `Subperipheral/JSONLoader_Configuration/DefineConfiguration.cs`
-
-BepInEx gives every plugin a config file; this class defines the Nightly's seven settings (stored in `BepInEx/config/Chaosyr.MADH95.Inscryption.JSON.CSVLoader.cfg`). Every one is defined with a friendly description that becomes in-file documentation:
-
-| Section | Setting | Default | What it does |
-|---|---|---|---|
-| Configuration | JSON Loading Origination Path | `Scripts, Plugins/Scripts, Cards, Plugins/Cards` | A comma-separated list of folder names (relative to each mod's own folder under `plugins`) that get recursively scanned for JSON |
-| Configuration | CSV Loading Origination Path | `Sheets, Plugins/Sheets` | Same idea, for future CSV files |
-| Configuration | Schema Save Path | `/Schemas` | Where generated schema files are written, relative to the DLL; `../` climbs up a folder |
-| Logging | Show Verbose Logging | false | Enables the Debug level |
-| Logging | Show Additional Information | false | Enables deeper error explanations — "a modmakers tooling" |
-| Logging | Show Summary Information | false | Prints property descriptions during linting |
-| Compatibility | Recursively Scan At Plugin Level | false | Scans each mod's entire folder instead of just the configured paths — for older mods with different layouts; off by default to keep load times fast |
-
-## 4.4 `FindFiles` — The Mailroom
-
-**File:** `Peripheral/FILE_Loader/FindFiles.cs`
-
-This class answers "which files exist and whose are they?" Its entry point, `FindFilesToLoad()`, works like this:
-
-1. **Locate itself.** It takes the DLL's own location on disk and calls a helper, `FindElementInPath()`, which walks *up* the folder hierarchy one level at a time until it finds a folder named `BepInEx`. (If it can't, you get a gently-worded error — the code even muses "Not sure how this is even running right now" — plus an extended explanation telling you the plugin probably isn't inside the plugins folder.) From there it goes one level down into `plugins`.
-2. **Visit each mod folder.** Every subfolder of `plugins` is treated as one mod ("plugin").
-3. **Scan the right places.** For each mod, it splits the configured path list on commas, normalizes `/` to the platform's folder separator, and if such a folder exists, recursively collects every file inside it. (If the compatibility toggle is on, it instead grabs everything in the mod's folder, recursively.)
-4. **…and if nothing matches, sweep everything.** Since 0.1.3 ([commit `7e8e246`](https://github.com/MADH95/JSONLoader/commit/7e8e246e0189ac79265de96c7795b483713d3cbd), which shipped in that release) there's a backup: if *none* of the configured folders exist inside a mod's folder, the finder logs that it's switching to a recursive scan "because none of the specified folders exist" and searches the mod's entire folder tree anyway. In other words: mods that ignore the recommended `Scripts`/`Cards` layout no longer silently load nothing — the finder now meets them halfway. The same fallback exists independently for CSV paths.
-5. **Sort the mail.** Each found file passes through `HandleJSONFile()` or `HandleCSVFile()`, which:
-   - checks the extension, case-insensitively — `.jldr`, `.jldr2`, `.jldr3` for JSON, `.csv` for spreadsheets;
-   - skips anything ending in `_example` (that's how bundled example files stay inert);
-   - drops the file into the matching list on `LoadFiles` — **tagged with the mod folder it came from**, as a `(plugin, file)` pair. That tag is what makes later stages resolve your artwork paths and error messages relative to *your* mod, not someone else's.
-
-## 4.5 `LoadFiles` — The Dispatcher
-
-**File:** `Peripheral/FILE_Loader/LoadFiles.cs`
-
-The simplest class, and deliberately so. It holds the four buckets `FindFiles` filled — `JLDRFiles`, `JLDR2Files`, `JLDR3Files`, `CSVFiles` — and its `LoadFoundFiles()` is just a clean handoff:
-
-1. `ReadDocumentationFile.FetchDocFile()` — load the documentation (next classes explain why).
-2. Every `.jldr` file is appended to `Cores.JSONLoaderV1Support.Utilities.CardUtils.CardsToLoad`, then `HandleCards()` runs.
-3. Every `.jldr2` file likewise goes to the V2Support core, then its `HandleCards()` runs.
-4. `.jldr3` and `.csv` loops exist but are **empty** — visible placeholders for what's coming. Seeing them in the code is the clearest possible statement of the roadmap.
-
-The plugin entry then logs every loaded card's name, separately for V1 files and V2 files, and announces "Finished Loading JSONLoader, JSONLoader2, JSONLoader3 and CSVLoader."
-
-## 4.6 Inside a Core: Schemas, Utils, and Objects
-
-This is where a file becomes game content. The V1 core (`JSONLoaderV1Support`) is the fully-read example; V2 follows the identical pattern with the flattened `.jldr2` field set.
-
-*Update — it has.* Release 0.1.2 quietly added a second trio to the V2 core — `Schemas/Deck.cs`, `Utilities/DeckUtils.cs`, and `Objects/DeckObject.cs` — as fully written but commented-out code; release 0.1.3 switched it on. `LoadFiles` now routes any `.jldr2` file whose name ends in `_deck` to `DeckUtils.StarterDecksToLoad`, and after handling cards it calls `DeckUtils.HandleDecks()` — the same WriteSchema → LoadSchema → Lint pipeline as cards, pointed at the `Deck` schema. The unlock was InscryptionAPI 2.24.1, which the Nightly now depends on for `StarterDeckManager.New` (Part 9.2 documents the deck classes function by function). The per-format recipe has now officially scaled beyond cards.
-
-### `Schemas/Card` — the single source of truth
-
-**File:** `Cores/JSONLoaderV1Support/Schemas/Card.cs`
-
-A plain C# class with one field per JSON field: `name`, `displayedName`, `description`, `metaCategories`, `temple`, `baseAttack`, `baseHealth`, `bloodCost`, `bonesCost`, `energyCost`, `gemColors`, `tribes`, `traits`, `abilities`, `specialAbilities`, `evolution`, `tail`, `iceCube`, `texture`, `decals`, and so on. Each field carries:
-
-- a **documentation comment** carrying *both* the original V1-era description and the new V3 rewrite (a nice touch: history is preserved inline), and
-- a **`[Tooltip]` attribute** encoding the validation rules in a mini-language, e.g.:
-
-```csharp
-[Tooltip("REQUIRED | MinimumLength(1) | Pattern(^[a-zA-Z\\d_]+$)")]
-public string name;
-
-[Tooltip("Default(Vanilla) | Enums(Vanilla, Simple, Intermediate, Advanced)")]
-public string cardComplexity;
+```text
+                         Plugin
+                           |
+                 +---------+---------+
+                 |         |         |
+              Config    Logging    Loading
+                           |
+                    +------+------+
+                    |             |
+                 FILE_Loader   JSON_SCHEMA
+                    |             |
+                    |          JSON_LINT
+                    |
+        +-----------+-----------+
+        |           |           |
+       V1          V2          V3
 ```
 
-Nobody writes schema files by hand — the class *is* the schema, wearing C# clothes.
-
-### `Utilities/CardUtils` — the conveyor belt
-
-**File:** `Cores/JSONLoaderV1Support/Utilities/CardUtils.cs`
-
-`HandleCards()` is the pipeline operator. For the batch of files it was handed:
-
-1. `WriteSchema.WriteJSONSchema<Card>("JSONLoaderV1")` — generate the schema file.
-2. `LoadSchema.FindAndLoadSchema<Card>("JSONLoaderV1")` — read it back.
-3. For each file: `LintingTools.LintAgainstSchema<Card>(file, Schema, "JSONLoaderV1")`. If it returns `check == false`, the file is **skipped with an explanation** — the rest of the mod still loads. (V2 famously had the opposite failure mode: one bad sigil file could stop everything, a bug it explicitly patched in 2.6.0.)
-4. Survivors go to `Parse()`.
-
-`Parse()` is deliberately old-school and readable: it declares a local variable for every field with its default (`temple = "Nature"`, `baseHealth = 1`, `cardComplexity = "Vanilla"`…), then walks the linter's output — a list of `(depth, propertyName, propertyValue)` tuples — matching each top-level property by name. Strings get unquoted, ints get parsed, arrays get exploded via `LintingTools.GetArrayItems()`, and nested objects (`evolution`, `tail`, `iceCube`, custom abilities) get their properties dug out with `GetObjectProperties()` and packed into small helper classes (`EvolveData`, `TailData`, `IceCubeData`, `AbilityData`). Every single match logs a Debug line naming the file, the mod, the field, and the value — that's the verbose logging you can switch on.
-
-Finally it constructs a `CardObject` from all those values and asks it to convert itself.
-
-### `Objects/CardObject` — the builder
-
-**File:** `Cores/JSONLoaderV1Support/Objects/CardObject.cs`
-
-`ConvertCardObjectToCardInfo()` has two completely separate modes:
-
-**Edit mode** — if `fieldsToEdit` is non-empty, you're modifying an existing game card. As of 0.1.2, the class looks up your `name` (with the loader's own `PluginGuid` prefix stripped — V1 doesn't have a `modPrefix` field, so every V1 card is prefixed with the loader's GUID) in InscryptionAPI's `CardManager.BaseGameCards`, falling back to `CardManager.NewCards` for cards added by other mods, then applies **only the fields you listed** in `fieldsToEdit` — a surgical `if (fieldsToEdit.Contains("displayedName")) info.displayedName = displayedName;` for every property. (Earlier nightlies searched `AllCardsCopy`, which turned out to be a read-only snapshot; the 0.1.2 changelog switched lists so edits actually take.) Misspelled enum values fail here loudly rather than corrupting the card.
-
-**Create mode** — otherwise, it's a new card, built with one call:
-
-```csharp
-info = CardManager.New(JSONLoader3.PluginGuid, name, displayedName,
-                       baseAttack, baseHealth, description);
-```
-
-`CardManager.New` is InscryptionAPI's card factory — it registers the card under the Nightly's GUID so the game knows it's modded. Then the setters cascade: abilities and tribes are converted from strings into game enums (`Enum.Parse`), and portraits are loaded through `ScanImages` and attached with `SetPortrait`, `SetEmissivePortrait`, `SetPixelPortrait`. Evolve, tail, and ice-cube references get one clever piece of handling: if the target card was *itself loaded by JSONLoader* (i.e. it exists under the Nightly's GUID prefix), the reference is rewritten to `PluginGuid + "_" + evolution.name` so it points at the right modded card — otherwise it's passed through as a vanilla name.
-
-The finished `CardInfo` is added to `allJLDRCards`, exposed publicly as a read-only `allJLDRCardsPublic` — so other mods can query every card JSONLoader created (and from 0.0.5, the list updates automatically as cards load).
-
-## 4.7 `WriteSchema` + `TooltipDisector` — The Rulebook Writer
-
-**Files:** `Peripheral/JSON_SCHEMA/WriteSchema.cs`, `Peripheral/Tooltip_Parser/TooltipDisector.cs`
-
-Together these two implement the Nightly's best idea. `WriteJSONSchema<Card>(loaderName)` writes a genuine [JSON Schema](https://json-schema.org) document (draft-04, with the repo URL as its `$id`) by **reflecting over the schema class**:
-
-1. `CreateSchemaDirectors` / `CreateAndOpenSchema` — make `Schemas/<LoaderName>/` next to the DLL and open a file named like `JSONLoaderV1_Card_Schema.json`.
-2. Write the header: `$schema`, `$id`, title, description, `type: object`, and `additionalProperties: false` (unknown fields are errors — that's how typos get caught instead of silently ignored).
-3. `GetToolTips(fields)` — pull every field's `[Tooltip]` string and dissect it (that's `TooltipDisector`'s job — it splits on `|` delimiters, respecting `|` inside regexes, and parses each `Name(value)` pair).
-4. `GetRequired(...)` — every field whose tooltip contains `REQUIRED` goes into the schema's `required` array.
-5. `GetWritable(...)` — every field *not* marked `EXCLUDED` gets written, with the writer dispatching on the field's C# type: `HandleString` (emits type, default, pattern, enum, minimum length), `HandleInt` (`minimum`, `maximum`, `default`), `HandleBoolean`, `HandleStringArray` (item type, uniqueness, enums, `AnyOf` variants), `HandleObjectArray`, and `HandleObject` for nested classes.
-6. Nested objects recurse through `RecursiveWrite` — a sub-object like V1's `evolution` gets its own full sub-schema, generated from the `EvolveData`-shaped class.
-
-The `TooltipDisector` mini-language, for the record, supports: `REQUIRED`, `EXCLUDED`, `MinimumLength`, `Pattern`, `Items`, `ItemType`, `Enums`, `UniqueItems`, `Default`, `Minimum`, `Maximum`, `AdditionalProperties`, and `AnyOf` (which has its own little sub-syntax for "any of these variations are okay"). The docs note that adding a new rule means adding handling in both the schema writer and the linter — the two sides of the contract.
-
-Because the human descriptions also live on these same fields, the generated schemas come out fully documented: field rules and field explanations are generated from one place, so they're much less likely to drift apart (unlike V1's hand-written docs and V2's manually-maintained schema files).
-
-## 4.8 `LoadSchema` — The Librarian
-
-**File:** `Peripheral/JSON_SCHEMA/LoadSchema.cs` (~2 KB)
-
-The quiet partner: reads the schema file `WriteSchema` just produced back into a list of lines, so the linter can work against it. Keeping schema writing and schema loading as separate steps makes the pipeline easier to reason about — in the current flow, the schema is generated first, then loaded for linting.
-
-## 4.9 `LintingTools` — The Inspector
-
-**File:** `Peripheral/JSON_LINT/LintingTools.cs` (~75 KB — the project's largest file, and its pride: changelog 0.0.3 announces "MADE A FULL FLEDGED JSON LINTER")
-
-This is a hand-built JSON validator — not a library call, actual from-scratch parsing, tuned to give *helpful* errors. Its public face is:
-
-```csharp
-LintAgainstSchema<T>(file, schemaLines, loaderName)
-    → (List<(int depth, string propertyName, string propertyValue)> validatedJSON, bool check)
-```
-
-Internally, the work divides into two families of methods:
-
-**Dissection (reading your file):**
-- `LoadInJSONItem` — reads the raw file into lines.
-- `DisectedJSON` — the core tokenizer: walks the JSON character by character, tracking brace/bracket depth, producing the `(depth, propertyName, propertyValue)` tuples every later stage consumes.
-- `GetObjectProperties` / `GetArrayItems` — explode nested objects and arrays into the same tuple form.
-- `GetTraversalPath` — builds a human-readable path like `cards[0].evolution.turnsToEvolve` so an error can tell you *where* in the file the problem is.
-
-**Schema queries (reading the rulebook):**
-- `GetJSONSchemaProperty` / `DigThroughSchemaFindRelevant` — find the schema section governing a given property, even nested inside arrays.
-- `GetRequiredFromSchema` — the list of mandatory fields (your file's "you must fill these in" list).
-- `AllowExtraFieldsCheck` — whether unknown fields are tolerated.
-- `GetAnyOfSchemas` — the multiple-choice variations.
-
-**Validation (comparing the two):**
-- `ValidatePropertyAgainstSchema` — the dispatcher, matching each property to its schema entry.
-- `ValidateString`, `ValidateInteger`, `ValidateBoolean`, `ValidateObject`, `ValidateArray`, `ValidateAnyOf` — the per-type checkers. This is where the tooltip rules get enforced: a `Pattern` mismatch reports the regex; an `Enums` violation lists the legal values; a `Minimum` breach names the floor; an array with `UniqueItems(true)` catches duplicates.
-
-The output philosophy is visible in the method signatures: every validator takes the `file` (and often the schema file) so its error messages can name both. A failure tells you the file, the field, the traversal path, what was expected, and — with AdditionalInformation/Summary logging on — how to fix it and where to read more. That is a night-and-day change from V1's "guess which field you typo'd."
-
-## 4.10 `ReadDocumentationFile` — The Memory
-
-**File:** `Peripheral/XML_Parser/ReadDocumentationFile.cs`
-
-A small but architecturally lovely piece. When the project builds, the C# compiler (with `GenerateDocumentationFile` enabled in the csproj) emits an XML file alongside the DLL containing every `///` documentation comment in the source. This class loads that XML at runtime and provides lookups:
-
-- `FetchDocFile` — read the whole XML doc file into memory.
-- `GetInfo<T>(fieldName)` — compute the namespace/class/field coordinates for a field.
-- `FetchItemSummary` — pull the full doc-comment text for a field.
-- `GetJSONSummary` — same, with `EscapeJSON` applied so the text can be embedded inside a generated schema.
-
-Result: when `WriteSchema` documents the `temple` field, the description in the schema *is* the documentation comment the developer wrote above `public string temple;` — automatically. Schema documentation therefore follows the code comments (the comments themselves, of course, still have to be written well).
-
-## 4.11 `ScanImages` — The Art Department
-
-**File:** `Peripheral/ImageHandling/ScanImages.cs`
-
-`ParseImage(plugin, imagePath)` accepts artwork in three forms, chosen by inspection:
-
-1. **Base64-embedded** — strings beginning `data:image/png;base64,` or `base64:`. `GetTextureFromBase64` decodes the text straight into a `Texture2D`. No image file needed at all; useful for keeping art inside your JSON.
-2. **Bare filename** — anything without a `/`. `GetSpriteFromFileName` recursively searches the mod's own folder for a matching PNG, then loads it (`LoadCustomPNG` → `LoadCustomTexture` → `GetCustomImage` → converted to a Sprite via InscryptionAPI's texture helpers).
-3. **Relative path** — paths with `/` (descend) or `../` (ascend), resolved against the mod folder: `Artwork/Cards/bear.png`.
-
-The README documents the exact regex the linter uses to pre-validate these strings — the same three-form logic, enforced before the file system is ever touched.
-
-## 4.12 The Legacy Side: `JSONLoaderOld` (V1/V2 Reference Code)
-
-The old codebase kept in the repo is worth a guided tour too, since it's where V3's remaining features will come from:
-
-- **`V1Code/`** — the original implementation: `JSONParser.cs` (built on the TinyJson library — a contrast with V3's hand-rolled linter), data classes (`CardData`, `EvolveData`, `TailData`, `IceCubeData`, `AbilityData`, `SpecialAbilityData`), utilities (`Dictionaries.cs`, `IDUtils.cs`, `ErrorUtils.cs`), and the original `Plugin.cs` entry point.
-- **`V2Code/`** — the V2 feature surface: `CardSerializeInfo.cs` (the `.jldr2` card model), plus `EncounterData`, `TribesData`, `TraitsData`, `MaskData`, `RegionDataSerializeInfo`, `StarterDecksData`, `GramophoneData`, `LanguageData`, `HotkeyController` (Shift+R reload and the export hotkey live here), and a `TalkingCards/` subsystem.
-- **`Configils/`** — the sigil-without-code system: `SigilData.cs` and `AbilityBehaviourData.cs` (the trigger → action model), a large `SubData/` folder with one class per action (`buffCards`, `transformCards`, `drawCards`, `damageSlots`, `changeAppearance`, `strafeData`, `gainCurrency`, …), `Interpreter.cs` (NCalc expression evaluation), `ConfigilFunctions/` (custom functions like `hasAbility()`, `random()`, `setVar()`), and `SigilCode/Patches/` — Harmony patches into game methods that fire those triggers. Plus `Data Classes/Helpers/SacrificeHelper.cs`, coroutines, and cached card data for performance.
-- **`API/JSONLoaderAPI.cs`** — the C# surface other mods coded against: `AddCard`/`AddCards` (parse JSON straight into the game), `RemoveCard(s)`, `ParseCard(s)` (parse without registering), `ConfigilAction` registration (mods adding their own Configil actions), a `ModifyVariableList` event, and `customFileExtensionExceptions` (mods telling JSONLoader to ignore certain files). All of this will need a V3 successor eventually — one reason the plugin GUID stability is explicitly promised.
+This structure is more important than any individual class name. It indicates that Nightly is attempting to create a reusable loader platform. If the architecture succeeds, adding or changing a format should require less duplication because the surrounding infrastructure already knows how to discover files, produce schemas, validate data, report errors, and resolve assets.
 
 ---
 
-# Part 5: The File Formats in Detail
+# 6. `Plugin`
 
-## `.jldr` (V1) — nested style
+`Plugin` is the BepInEx entry point and therefore represents the boundary between the loader and the game's mod-loading environment. Its purpose is not to contain every operation associated with JSON. Instead, it provides the point at which the loader becomes an active BepInEx plugin and can initialize the systems it needs. This distinction is important because a large plugin can become difficult to maintain when initialization, file discovery, JSON parsing, schema generation, logging, and game-object creation all become intertwined. The Nightly architecture instead treats the plugin as the coordinator that brings those subsystems into existence.
+
+Conceptually:
+
+```text
+BepInEx
+   |
+   v
+Plugin
+   |
+   +--> configuration
+   +--> logging
+   +--> file loading
+   +--> loader registration
+   +--> initialization
+```
+
+The name `Plugin` is therefore conventional rather than mysterious. It means that this is the component BepInEx recognizes as the mod/plugin entry point. It does not mean that `Plugin` itself represents a card, a JSON document, or a schema. It is the outer shell that starts the machinery. When debugging a loader problem, this distinction is useful because a failure during plugin initialization is fundamentally different from a failure while interpreting a particular JSON file.
+
+---
+
+# 7. Semantics of the class and namespace names
+
+The question of why the classes were given their names needs to be approached carefully. Names such as `FindFiles`, `LoadFiles`, `LoadSchema`, and `LintingTools` describe their responsibilities closely enough that their meaning can be inferred directly from their role. Names such as `JSONLoaderV1Support` and `JSONLoaderV2Support` are similarly explicit because the version number tells you which format generation the component is intended to understand. The names `Cores`, `Peripheral`, and `Subperipheral` are less formally documented, so it would be incorrect to invent an official maintainer explanation for them. The safest interpretation is therefore to distinguish literal responsibility from architectural interpretation.
+
+This matters because software names can sometimes look self-explanatory while still having project-specific meanings. `CardObject`, for example, clearly suggests a card representation, but it does not tell you by itself whether it is a runtime `CardInfo`, a serialized DTO, a schema model, or an intermediate object. Source inspection resolves that ambiguity. Similarly, `JSON_SCHEMA` and `JSON_LINT` strongly suggest schema generation and validation, but the actual methods determine exactly what they do. The report therefore treats class names as useful architectural clues while using source/documentation evidence to establish their actual roles.
+
+## `Plugin`
+
+`Plugin` is the BepInEx plugin entry point. The name is conventional because BepInEx plugins are commonly structured around a class that represents the plugin itself. Its responsibility is initialization and coordination rather than card-specific data conversion. It forms the boundary between the operating mod loader and JSONLoader's internal subsystems. The class therefore sits at the outermost layer of the architecture. Its presence does not mean that all JSON processing occurs inside the class.
+
+## `JSONLoaderV1Support`
+
+`JSONLoaderV1Support` literally means support for JSONLoader's first-generation format. The significance of the name is architectural because it establishes V1 as a compatibility subsystem rather than as the central representation used by the entire Nightly system. A V1 document can therefore enter through this support layer while the surrounding infrastructure remains shared with newer formats. This is exactly the sort of separation that a refactor would want. The name also makes it easier for maintainers to locate legacy behavior without searching through unrelated V2 or V3 code.
+
+## `JSONLoaderV2Support`
+
+`JSONLoaderV2Support` has the same meaning for `.jldr2` and the V2 content model. V2 is substantially larger than V1, so this boundary is particularly valuable because V2-specific assumptions can remain localized. It also means that the generalized loader infrastructure can evolve without requiring every change to be duplicated inside the V2 implementation. The name therefore describes both a format generation and an architectural responsibility. It is effectively saying, "this is where the system understands V2."
+
+## `JSONLoaderV3Support`
+
+`JSONLoaderV3Support` represents the architectural location where the new format generation is intended to live. Its existence is evidence that V3 has been planned into the architecture, but it is not evidence that every V3 feature is complete. The current Nightly documentation explicitly leaves the V3 support section empty, which reinforces the need for that distinction. A maintainer should therefore treat the name as a boundary for future implementation rather than a guarantee of finished functionality.
+
+## `CardObject`
+
+`CardObject` means an object representing a card from the loader's perspective. This distinction is essential because the loader needs somewhere to store the values it parsed before those values are applied to the actual game/API object. The object therefore acts as an intermediate representation between serialized data and runtime content. It can contain fields such as names, abilities, artwork references, evolution data, and other card properties without itself being the actual game entity. Thinking of it as "the card" without adding the qualifier "loader-side representation" can lead to serious misunderstandings about what the conversion methods actually do.
+
+The distinction can be visualized as:
+
+```text
+JSON
+  |
+  v
+CardObject
+  |
+  v
+Convert()
+  |
+  v
+Inscryption API / runtime object
+```
+
+The advantage of this arrangement is that parsing does not need to know every detail of runtime object construction. The loader can first create a representation of the requested content and then perform conversion as a separate operation. That separation also makes compatibility layers easier to reason about because V1 and V2 can create different intermediate representations while sharing later infrastructure.
+
+## `FindFiles`
+
+`FindFiles` is deliberately literal because its responsibility is filesystem discovery. It answers the question, "Which files are available under the configured origins?" It should not be responsible for deciding what every JSON field means because that would mix filesystem concerns with content semantics. Separating discovery from interpretation means that V1, V2, V3, and CSV can potentially share the same search machinery. The name therefore reflects a boundary between finding candidate files and understanding their contents.
+
+## `LoadFiles`
+
+`LoadFiles` follows discovery and is responsible for coordinating the process of actually loading the discovered files. The distinction is subtle but important because finding a file does not imply that the file should be parsed in the same way as every other file. A loader must classify the extension, identify the appropriate subsystem, parse the document, validate it, and eventually create or modify content. `FindFiles` answers "what exists?" while `LoadFiles` answers "what should happen to it?" Keeping those responsibilities separate reduces duplication and makes the architecture easier to extend.
+
+## `LoadSchema`
+
+`LoadSchema` concerns the consumption of generated or stored schema information. Its purpose is therefore different from the object loader that creates game content. A schema describes what a valid document should look like, so loading that schema provides the validation subsystem with a formal structural contract. This allows the loader to validate data before attempting to convert it into runtime objects. The class name reflects that it is handling the schema as data rather than directly constructing game content.
+
+## `WriteSchema`
+
+`WriteSchema` performs the opposite direction of the schema pipeline. Rather than consuming an existing schema, it generates schema information from the loader's type definitions and metadata. The importance of this class becomes much clearer when considering how many fields a large modding framework can accumulate. Manually maintaining a separate schema for every C# type would create another source of truth that could drift away from the implementation. Automatic schema generation instead attempts to make the code model the authoritative source from which authoring tools can be derived.
+
+## `LintingTools`
+
+`LintingTools` provides validation operations. Its job is to inspect a JSON document against a schema and identify structural discrepancies before the document reaches later stages of loading. This is more useful than merely checking whether the JSON is syntactically valid because JSON syntax says almost nothing about whether the document contains the correct fields and types. The linter can recursively inspect strings, integers, booleans, arrays, objects, required properties, and other schema constraints. It therefore acts as a bridge between the formal schema and practical author feedback.
+
+## `JSON_SCHEMA`
+
+`JSON_SCHEMA` represents the schema subsystem. A schema is effectively a machine-readable description of the contract that a JSON document must satisfy. It can describe field names, field types, required properties, nested objects, arrays, and additional-property behavior. JSONLoader can use those descriptions both for validation and for external tools such as JSON Editor. The name therefore describes a subsystem concerned with defining and consuming the structure of valid JSON rather than directly creating cards.
+
+## `JSON_LINT`
+
+`JSON_LINT` represents the validation side of the architecture. Its purpose is to determine whether a particular JSON document satisfies the rules represented by a schema. It is therefore downstream from schema generation and upstream from actual content conversion. A successful lint operation means that the document is structurally acceptable to the validator, but it does not guarantee that every referenced runtime object or external asset exists. The distinction between structural validation and runtime correctness remains important throughout the system.
+
+## `ScanImages`
+
+`ScanImages` is responsible for resolving image representations. An image field can represent a relative path, a filename requiring a search, or an embedded representation such as Base64 depending on the loader functionality. The image scanner therefore converts an author-facing representation into usable image data. This is intentionally separate from card conversion so that a card model does not need to implement filesystem searching itself. The separation also makes it possible for different content formats to reuse the same artwork-resolution behavior.
+
+## `XML_Parser`
+
+`XML_Parser` connects generated XML documentation with the schema/documentation pipeline. C# projects can produce XML documentation containing descriptions associated with fields and members. The loader can read that information and use it as metadata when constructing author-facing schema information. This means that comments or structured documentation written near the source definitions can potentially become useful to people authoring JSON. The parser therefore exists at the boundary between developer-facing source documentation and generated tooling metadata.
+
+## `TooltipDisector`
+
+`TooltipDisector` has an unusual spelling, but its role is essentially to interpret the project's structured tooltip/documentation metadata. This matters because a schema containing only field names and primitive types is technically useful but not particularly friendly. Human-readable descriptions can tell an author what a field actually means, what values it accepts, or how it interacts with another property. The tooltip parser therefore helps transform source metadata into information that can accompany generated schemas and tooling. Its significance is architectural because it helps prevent the documentation system from becoming a completely separate manually maintained artifact.
+
+## `Cores`, `Peripheral`, and `Subperipheral`
+
+These names appear to represent architectural groupings rather than individual content formats. A reasonable interpretation is that core components contain central functionality, peripheral components provide supporting systems, and subperipheral components provide lower-level utilities used by those supporting systems. However, no maintainer-authored source located during this research explicitly states that this is the official etymology of those names. It would therefore be wrong to quote this interpretation as though it were project documentation. Their practical significance is the separation of concerns they represent, not the precise philosophical meaning of the labels.
+
+---
+
+# 8. All major Nightly type categories
+
+The earlier report placed too much emphasis on `CardObject`, which risks making Nightly appear to be simply a new implementation of the old V1 card model. The architecture is considerably broader. It contains components concerned with plugin initialization, file discovery, schema generation, schema consumption, validation, image resolution, metadata extraction, and version-specific content handling. Those systems are important because they are precisely the reusable infrastructure that makes a multi-format loader practical. V1 and V2 support then sit on top of those shared facilities.
+
+A useful category map is:
+
+```text
+Loader coordination
+    Plugin
+
+Filesystem
+    FindFiles
+    LoadFiles
+
+Schema
+    LoadSchema
+    WriteSchema
+    schema helpers
+
+Validation
+    LintingTools
+
+Artwork
+    ScanImages
+
+Documentation / metadata
+    XML_Parser
+    TooltipDisector
+
+V1
+    JSONLoaderV1Support
+    CardObject
+    EvolveData
+    TailData
+    IceCubeData
+    ability-related structures
+
+V2
+    JSONLoaderV2Support
+    V2 Card representation
+    StarterDeckInfo
+    other V2-specific models
+
+V3
+    JSONLoaderV3Support
+
+Organization
+    Cores
+    Peripheral
+    Subperipheral
+```
+
+This inventory should be understood as a researched Nightly architecture snapshot rather than a promise that every class name remains identical in the current package. The Nightly package explicitly describes itself as a preview and directs readers toward the Wiki for more current documentation. The correct conclusion is therefore that Nightly introduced or reorganized these categories, while individual internal type names should be verified against the exact Nightly source version being targeted.
+
+---
+
+# 9. `CardObject` in depth
+
+The V1 `CardObject` is especially useful for understanding the relationship between serialized JSON and runtime content. It contains the values necessary to describe a V1 card, but it is not itself the final Inscryption runtime card. Its fields form an intermediate contract that conversion code understands. This allows JSON parsing, image resolution, validation, and runtime conversion to be treated as separate responsibilities.
+
+The early implementation exposes fields including:
+
+```text
+fieldsToEdit
+name
+displayedName
+description
+metaCategories
+cardComplexity
+gemColors
+specialStatIcon
+tribes
+traits
+abilities
+specialAbilities
+customAbilities
+customSpecialAbilities
+evolution
+defaultEvolutionName
+tail
+iceCube
+flipPortraitForStrafe
+onePerDeck
+appearanceBehavior
+texture
+altTexture
+emissionTexture
+titleGraphic
+pixelTexture
+decals
+tailLostPortrait
+```
+
+The currently exposed Nightly documentation also explicitly documents `customAbilities` and `customSpecialAbilities` as V1 fields, which is a useful correction to an incomplete field inventory. It describes those fields as arrays of ability-specific data used for modded abilities rather than the ordinary vanilla `abilities` and `specialAbilities` fields. This demonstrates why the documentation should be treated as a living source alongside the early source snapshot.
+
+The nested structures include:
+
+```text
+EvolveData
+    name
+    turnsToEvolve
+
+TailData
+    name
+    tailLostPortrait
+
+IceCubeData
+    creatureWithin
+```
+
+The fields should not be viewed as arbitrary storage. Each one participates in the contract between the serialized V1 representation and the conversion system. Some values describe identity, some describe gameplay properties, some describe artwork, and some describe nested behaviors. This is why the object needs methods such as `GetImageFields()` and `Convert()`: the object is not simply a passive dictionary of values.
+
+---
+
+# 10. Every verified V1 `CardObject` function
+
+## `GetValidFields()`
+
+`GetValidFields()` returns the fields that the object considers valid for its representation. This gives the loader a centralized way to identify which properties belong to the object rather than scattering field-name knowledge throughout conversion code. A centralized field inventory is especially useful for an older format such as V1 because compatibility code needs to distinguish supported properties from arbitrary JSON properties. It can also support operations such as checking whether a requested field is eligible for editing. Without such a centralized mechanism, every validation or conversion routine would need to maintain its own list, creating multiple opportunities for those lists to disagree.
+
+The architectural purpose is therefore larger than the method's small return value. The method effectively exposes the schema of the object at runtime. Code that needs to reason about fields can consult the object instead of duplicating the same information elsewhere. This makes `GetValidFields()` an example of how a small accessor supports broader maintainability. It also helps explain why Nightly's later schema infrastructure is so important: the more centrally the code defines its own field model, the easier it becomes to generate validation and authoring information from that model.
+
+## `GetName()`
+
+`GetName()` returns the internal identity associated with the card. This is different from `displayedName`, because the latter exists for the player-facing presentation while `name` is used to identify the underlying content object. A card can therefore display "Dragon" while its internal name contains a mod-specific prefix. This distinction becomes increasingly important when multiple mods create similarly named cards. The method is small, but the identity it exposes participates in lookup, creation, and modification behavior.
+
+The importance of the method becomes clearer when considering `fieldsToEdit`. If the loader is being asked to modify an existing card, it needs to determine which existing object is the target before it can apply the requested fields. That makes the internal name a structural identifier rather than merely a label. In V2, the separation becomes even more explicit through `modPrefix`, which helps generate collision-resistant identities. Thus, `GetName()` sits at the intersection of content identity and loader behavior.
+
+## `GetFieldsToEdit()`
+
+`GetFieldsToEdit()` returns the explicit list of properties that should be overwritten when the JSON represents a modification rather than simply a new object. This mechanism is important because JSON documents often contain only a subset of the properties of an existing object. Without an explicit edit list, the loader would have to guess whether omitted properties should be preserved, defaulted, or overwritten. `fieldsToEdit` removes much of that ambiguity by telling the loader exactly which properties the author intends to mutate.
+
+This also explains why `fieldsToEdit` should not be confused with a general-purpose duplicate merge system. The mechanism is designed around intentional modification of an identified object. An author who lists `displayedName` is communicating that the display name should be changed, while unrelated properties should not automatically be treated as part of the edit. The Nightly documentation explicitly describes this system as a way to overwrite selected fields of a base-game or modded item. That makes `GetFieldsToEdit()` one of the key functions for understanding JSONLoader's mutation semantics.
+
+## `GetImageFields()`
+
+`GetImageFields()` identifies which properties represent image assets. This is necessary because image fields require more processing than an ordinary scalar property. A value such as `"Art/Dragon.png"` is not useful to the runtime object until the loader resolves the path, reads the image, and constructs the appropriate texture representation. The loader therefore needs a way to distinguish image-bearing properties from strings that should remain ordinary textual data. `GetImageFields()` supplies that classification.
+
+This separation also prevents the image subsystem from becoming tied to one specific card property. The image resolver can ask the object which fields require artwork handling and then process those fields generically. The result is a cleaner boundary between "find the asset" and "assign the asset." It also makes it possible for future content types to participate in the same artwork system without duplicating the entire file-search implementation.
+
+## `SetImage(field, data)`
+
+`SetImage(field, data)` takes resolved image information and associates it with the requested image property. The method therefore represents the second half of artwork processing. `GetImageFields()` identifies which properties need special treatment, while `SetImage()` gives the object a way to receive the result. This creates a useful separation between the filesystem-oriented image scanner and the content-oriented card model.
+
+The method becomes particularly important when multiple image representations are supported. A field might originate from a relative path, a filename-only search, or Base64 data, but the card object should not need to care where the bytes came from. It only needs to receive the resolved image information in the form expected by the conversion system. This is a classic example of keeping input resolution separate from domain-object assignment.
+
+## `Convert()`
+
+`Convert()` is the bridge between the loader-side representation and the game/API-side representation. It takes the values stored in `CardObject` and uses them to create or configure the corresponding runtime object. This is the point at which abstract JSON-oriented data begins to become actual Inscryption content. The function therefore carries much more architectural significance than its simple name suggests. It is the boundary between the data model and the game model.
+
+Keeping conversion separate from parsing provides several benefits. Parsing can focus on understanding JSON, validation can focus on structure, image handling can focus on assets, and conversion can focus on the game API. If these concerns were combined into one routine, debugging would become considerably harder because a malformed JSON field, a missing image, and an API registration problem could all appear as one enormous failure. `Convert()` represents the final transformation stage where those previously prepared values are applied to the runtime representation.
+
+## `Convert(string[] FieldsToEdit)`
+
+The overloaded conversion method adds selective mutation semantics. Rather than treating every populated property as something that should replace the corresponding runtime value, it receives the explicit field list that identifies the intended changes. This is what makes it suitable for override operations. The method can therefore distinguish between "this JSON contains a value" and "this JSON explicitly intends to overwrite the existing value."
+
+That distinction is crucial for safe base-game modifications. If a mod only wants to change a card's description, it should not accidentally replace the card's abilities, costs, artwork, or other fields simply because those properties exist in some default representation. The field list acts as the author's explicit declaration of intent. This is one of the strongest reasons to treat `fieldsToEdit` as a semantic system rather than as just another JSON property.
+
+## `ConvertBaseGame()`
+
+`ConvertBaseGame()` handles the special case where the target is an existing base-game card rather than a newly created modded card. The underlying operation is conceptually different because the object already exists in the game's card database or API representation. The loader must therefore locate that existing object and apply the requested changes rather than constructing an unrelated new identity. This is why base-game modification deserves its own conversion path.
+
+The distinction also helps explain why `modPrefix` is not always necessary. A new modded object needs collision-resistant identity, while a base-game override deliberately targets the existing game's identity. The stable documentation explicitly describes base-game editing as a special operation and states that the card name is used to identify the target. This function therefore represents a key boundary between creation semantics and mutation semantics.
+
+---
+
+# 11. Schema generation in depth
+
+Nightly's schema architecture is one of the most important parts of the refactor because it attempts to make the loader's own data model usable by external tooling. A JSON Schema can describe property names, primitive types, arrays, nested objects, required fields, and other structural constraints. If that schema is generated from the same C# definitions that the loader itself uses, the code can become a source of truth from which validation and authoring tools are derived. This is substantially different from manually writing a second document that attempts to describe the code.
+
+The conceptual pipeline is:
+
+```text
+C# class
+   |
+   +-- fields
+   +-- field types
+   +-- attributes
+   +-- documentation
+   |
+   v
+WriteSchema
+   |
+   v
+JSON Schema
+   |
+   +--> validator
+   +--> linter
+   +--> JSON Editor
+   +--> documentation
+```
+
+The reason this architecture matters is that schema generation creates leverage. A single field definition can potentially inform the loader about the field's type, inform the schema about the allowed structure, inform the linter about what should be accepted, and inform JSON Editor about what controls should be shown. Documentation metadata can further provide human-readable explanations. This reduces the number of independent artifacts that maintainers have to keep synchronized.
+
+There is also a practical authoring benefit. If the schema says that `baseHealth` is an integer, an author can be warned when they accidentally write `"4"` as a string. If the schema says that `traits` is an array of strings, an author can be warned when they provide one string instead of an array. If a property contains a nested object, the schema can describe the nested structure rather than leaving the author to guess its shape. Schema generation therefore turns the loader's internal type model into an author-facing contract.
+
+---
+
+# 12. `WriteSchema` functions and their roles
+
+The researched Nightly implementation contains helper operations associated with:
+
+```text
+CreateSchemaDirectors
+GetWritable
+GetRequired
+HandleString
+HandleInt
+HandleBoolean
+HandleArray
+HandleObject
+```
+
+The exact helper inventory should not be treated as immutable because the Nightly branch is undergoing refactoring. The important point is what these operations collectively accomplish. They take reflected type information and metadata and translate it into JSON Schema structures. This means that primitive properties, arrays, and nested objects require different schema construction logic. The helper names correspond closely to those different structural cases.
+
+## `CreateSchemaDirectors`
+
+`CreateSchemaDirectors` initializes the internal structures used by the schema-generation process. A schema generator needs somewhere to accumulate the properties it discovers and the relationships between those properties. It also needs to know how the current object is represented in the schema and how nested definitions should be attached. Initialization therefore establishes the working context in which the rest of the schema-writing operations can operate.
+
+The importance of this setup becomes more apparent when the generator encounters nested objects and arrays. A flat collection of property names is insufficient for representing something such as an evolution object containing its own `name` and `turnsToEvolve` properties. The generator needs a hierarchy of schema objects. `CreateSchemaDirectors` is therefore part of the infrastructure that allows the later handlers to build that hierarchy.
+
+## `GetWritable`
+
+`GetWritable` determines whether a reflected member should be exposed as an authorable property in the generated schema. This is significant because not every C# field necessarily represents something that should be written directly by a JSON author. Some members may be implementation details, calculated values, internal state, or otherwise inappropriate for serialized authoring. The schema generator therefore needs a way to distinguish author-facing properties from implementation-only members.
+
+This filtering is one of the safeguards that prevents automatically generated schemas from becoming meaningless dumps of every member in a class. A useful authoring schema should expose the properties that the loader expects users to provide rather than every piece of internal state. Consequently, `GetWritable` participates in the boundary between the implementation model and the serialization model.
+
+## `GetRequired`
+
+`GetRequired` determines which properties should be represented as required by the schema. This is a deceptively important operation because the distinction between "property exists" and "property is mandatory" controls how much JSON an author must provide. For example, if `name` is required, an empty object should fail validation even though `{}` is perfectly valid JSON syntax. If a property is optional, the author may omit it and allow the loader to apply its default behavior.
+
+The required-property system also influences tools such as JSON Editor. A schema that marks a property as required can cause the editor to present it as something the author must fill in. This means the method participates in both validation and user experience. It is therefore part of the bridge between the loader's actual expectations and the author's understanding of those expectations.
+
+## `HandleString`
+
+`HandleString` creates the schema representation for string-valued members. A JSON string is structurally simple, but a schema may contain additional information about it, such as a description or allowed values. The handler therefore does more than merely write `"type": "string"`. It can incorporate the metadata that the schema system has collected about the field.
+
+String handling becomes especially important for fields that represent enumerations or identifiers. A field such as `temple` may technically be a string in JSON, but the meaningful values are constrained by the game and loader. Likewise, `name` is a string but functions as an identity. The primitive handler therefore establishes the basic type while other metadata can provide the more specific authoring rules.
+
+## `HandleInt`
+
+`HandleInt` generates the schema representation for integer properties. This distinction matters because JSON permits numbers, but the loader may expect a particular numeric type. A value such as `4` is structurally different from `"4"` because the latter is a string. Likewise, a value such as `4.5` is not an integer even though it is a valid JSON number.
+
+The handler therefore helps the schema and linter distinguish valid numeric representations from incorrect ones. This is particularly important for fields such as `baseAttack`, `baseHealth`, costs, evolution turns, difficulty requirements, and unlock levels. Numeric validation can catch mistakes before they reach the game API.
+
+## `HandleBoolean`
+
+`HandleBoolean` generates schema information for true/false properties. A JSON boolean is represented as `true` or `false`, not as a quoted string. This matters for properties such as `onePerDeck`, `hideAttackAndHealth`, `flipPortraitForStrafe`, and various visibility or selection flags.
+
+The handler therefore gives the validator a clear expectation about the property's type. It also allows authoring tools to render an appropriate boolean control rather than a generic text box. This illustrates the broader purpose of schema generation: the same type information can support both machine validation and human-facing authoring.
+
+## `HandleArray`
+
+`HandleArray` creates array schemas and recursively describes their element type. This is one of the more important operations because arrays are not sufficiently described by saying only that "this property is an array." The loader also needs to know what each element inside the array is supposed to look like. An array of strings, an array of integers, and an array of nested objects are all structurally different despite sharing the same outer JSON type.
+
+For example:
+
+```json
+"traits": [
+    "Beast"
+]
+```
+
+requires a schema conceptually similar to:
 
 ```json
 {
-    "name": "MyMod_Gorilla",
-    "displayedName": "Gorilla",
-    "description": "Big and angry.",
-    "temple": "Nature",
-    "baseAttack": 2, "baseHealth": 3,
+    "type": "array",
+    "items": {
+        "type": "string"
+    }
+}
+```
+
+But a nested object array could instead look like:
+
+```json
+"customAbilities": [
+    {
+        "ability": "SomeAbility",
+        "parameter": 2
+    }
+]
+```
+
+The schema must then recursively describe the object inside each array element. `HandleArray` is therefore where the generator moves from describing the container to describing the contents of the container.
+
+This recursive behavior is critical for complex JSONLoader structures. Starter decks contain arrays of deck objects, decks contain arrays of card names, encounters contain arrays of turns, and turns contain arrays of card information. Without recursive array handling, schema generation would stop at the outermost level and would be unable to describe the actual content structure. The function therefore represents a key part of Nightly's attempt to generate useful schemas rather than shallow type declarations.
+
+## `HandleObject`
+
+`HandleObject` creates nested object schemas and recursively describes their internal properties. This is necessary whenever a JSON property contains a structured object rather than a primitive value. V1's `evolution`, `tail`, and `iceCube` structures are straightforward examples. An object schema needs to describe not only that the property is an object but also which members exist inside it and what types those members have.
+
+Conceptually:
+
+```json
+"evolution": {
+    "name": "MyMod_Evolved",
+    "turnsToEvolve": 2
+}
+```
+
+becomes a schema tree:
+
+```text
+evolution
+    type = object
+        name
+            type = string
+        turnsToEvolve
+            type = integer
+```
+
+The handler must therefore recurse into the nested object and invoke the appropriate primitive or complex handlers for its members. This is why schema generation is fundamentally a tree-building problem rather than a simple field-listing problem. `HandleObject` provides the machinery that allows the schema to preserve the hierarchy of the source model.
+
+---
+
+# 13. `LoadSchema` in depth
+
+The early Nightly implementation exposes operations including:
+
+```text
+SchemaFolder
+FindAndLoadSchema<T>(string LoaderName)
+GetFullSchemaPath<T>(string LoaderName)
+CreateAndOpenSchema<T>(string LoaderName)
+CloseWriterAndFile(StreamWriter)
+GetToolTips(List<FieldInfo>)
+WriteJSONSchema<T>(string LoaderName)
+```
+
+These methods collectively represent the other side of the schema lifecycle. `WriteSchema` is concerned with generating the schema, while `LoadSchema` provides mechanisms for locating, opening, and using schema files. This separation matters because generated schemas may be consumed at a different point from when they are produced. It also allows schema files to become persistent artifacts that external tools can inspect.
+
+## `SchemaFolder`
+
+`SchemaFolder` represents the configured location where schema files are stored. This is important because schemas are not necessarily temporary objects existing only in memory. The Nightly configuration explicitly provides a Schema Save Path, with `/Schemas` documented as the default. The folder therefore becomes part of the tooling workflow rather than merely an internal implementation detail.
+
+Having a defined schema folder also makes the relationship with external editors easier to understand. If JSON Editor needs a schema, the author can use the generated schema associated with the relevant loader type. The schema folder effectively gives the project a predictable place where those machine-readable definitions can be found.
+
+## `FindAndLoadSchema<T>()`
+
+`FindAndLoadSchema<T>()` attempts to locate and load the schema associated with a particular loader/type combination. The generic type parameter gives the method information about what object definition the schema is supposed to represent. The `LoaderName` argument provides additional identification for the particular loader subsystem. This lets the schema infrastructure distinguish between multiple content models rather than treating all JSON as though it shared one universal schema.
+
+The method is therefore part of the runtime connection between generated schema information and actual validation. Once the appropriate schema has been located, the linter can use it to interpret a JSON document. This means that the method effectively resolves the question, "Which structural contract applies to this file?"
+
+## `GetFullSchemaPath<T>()`
+
+`GetFullSchemaPath<T>()` constructs the filesystem path at which a schema associated with a type and loader is expected to exist. This is a deceptively useful abstraction because filesystem layout should not be duplicated throughout the code. If the schema path convention changes, a centralized path-construction method can absorb that change.
+
+The method also makes schema naming deterministic. A loader can calculate the expected location rather than searching blindly through the filesystem. This makes schema generation and schema loading two sides of the same convention. One creates the document at the known location, while the other knows how to locate it again.
+
+## `CreateAndOpenSchema<T>()`
+
+`CreateAndOpenSchema<T>()` creates the necessary schema output structure and opens it for writing. This operation is part of the generation pipeline rather than the validation pipeline. It ensures that the schema writer has a destination before it begins serializing the schema representation.
+
+The distinction is useful because schema generation may involve several nested structures and a substantial amount of output. Opening the destination through one centralized routine means that file handling can remain separate from the logic that determines what properties belong in the schema. It also gives the loader one place to manage directory creation and stream setup.
+
+## `CloseWriterAndFile()`
+
+`CloseWriterAndFile()` finishes the file-writing phase and closes the associated stream. This may appear mundane, but reliable file handling is essential for generated schemas. A schema that is not properly finalized can be truncated or left inaccessible to later processes. It can also cause file handles to remain open and interfere with subsequent regeneration.
+
+The method therefore marks the boundary between schema construction and completed schema output. Once the writer is closed successfully, the resulting file can be consumed by validators and external tools. In a development workflow where schemas may be regenerated repeatedly, predictable closure is particularly important.
+
+## `GetToolTips()`
+
+`GetToolTips()` extracts tooltip or documentation information from reflected fields. This provides the bridge between source metadata and the descriptions attached to schema properties. A property such as `baseHealth` can therefore have not only a type declaration but also a human-readable explanation. The resulting schema becomes much more useful to authors because they can understand what a field means without constantly switching to source code.
+
+This is also why `XML_Parser` and `TooltipDisector` are relevant to schema generation. The schema system is not merely reflecting types; it is attempting to carry useful documentation forward into the authoring environment. The resulting pipeline can therefore be thought of as:
+
+```text
+source field
+   |
+documentation metadata
+   |
+TooltipDisector / XML_Parser
+   |
+schema property
+   |
+authoring tool
+```
+
+## `WriteJSONSchema<T>()`
+
+`WriteJSONSchema<T>()` is the higher-level operation that asks the schema subsystem to construct a JSON Schema for a particular type and loader. It brings together reflection, field filtering, required-property determination, primitive handlers, array handling, object handling, and documentation metadata. The method is therefore the orchestration point for the schema-generation process.
+
+Its importance is best understood by considering what would happen without it. Every new loader type would require a manually maintained schema document, and every change to the C# model would require a corresponding manual schema edit. Automatic generation attempts to reduce that duplication. The method therefore represents one of Nightly's clearest examples of turning implementation metadata into reusable tooling.
+
+---
+
+# 14. `LintingTools` in depth
+
+The early Nightly source exposes a principal operation of the form:
+
+```text
+LintAgainstSchema<T>(
+    string JSON,
+    List<string> JSONSchema,
+    string LoaderName
+)
+```
+
+with helper operations including:
+
+```text
+GetTraversalPath
+GetJSONSchemaProperty
+GetObjectProperties
+ValidatePropertyAgainstSchema
+ValidateString
+ValidateInteger
+ValidateBoolean
+ValidateObject
+ValidateArray
+```
+
+The linter is fundamentally a recursive tree comparison system. JSON itself is a tree made from objects, arrays, strings, numbers, booleans, and null values. JSON Schema describes the expected structure of that tree. The linter walks through the JSON and repeatedly asks whether each node satisfies the corresponding schema rule.
+
+Consider:
+
+```json
+{
+    "name": "Dragon",
+    "baseHealth": 4
+}
+```
+
+The linter can conceptually process this as:
+
+```text
+root object
+ |
+ +-- name
+ |    |
+ |    +-- schema says string
+ |
+ +-- baseHealth
+      |
+      +-- schema says integer
+```
+
+If the document instead contains:
+
+```json
+{
+    "name": "Dragon",
+    "baseHealth": "four"
+}
+```
+
+the JSON is still syntactically valid. The problem is that `baseHealth` is represented by a string where the schema expects an integer. The linter's value is precisely that it can identify this structural problem before the loader reaches the more complicated runtime-conversion stage.
+
+---
+
+# 15. `LintAgainstSchema` and recursive validation
+
+`LintAgainstSchema` is more than a yes/no JSON parser because it must understand the relationship between the JSON tree and the schema tree. It has to identify the current traversal path, locate the corresponding schema property, determine the property's expected type, and then invoke the appropriate validation routine. This is why the helper methods are divided by type. Strings, integers, booleans, arrays, and objects each require different validation logic.
+
+The traversal-path concept is particularly important for diagnostics. If an error occurs inside a nested object, a useful validator needs to tell the author where the error occurred rather than merely saying "invalid JSON." A path concept allows an error to be associated with something resembling:
+
+```text
+cards[3].abilities[1]
+```
+
+or:
+
+```text
+evolution.turnsToEvolve
+```
+
+depending on the actual structure. That turns validation from a binary gate into a debugging tool.
+
+The recursive model also means that validation naturally follows the shape of the content. An array causes the linter to validate each item against the array's `items` schema. An object causes it to inspect the object's properties. A nested object can therefore contain another array, which can contain another object, and so on. This is why the schema generator and linter are conceptually complementary: the generator builds the tree of expectations, while the linter walks the author's tree against those expectations.
+
+---
+
+# 16. What the linter checks
+
+The researched implementation checks structural concerns such as required properties, expected primitive types, nested objects, arrays, and additional-property behavior. This means it can catch a surprisingly broad class of authoring mistakes. A missing required field is different from an incorrect field type, which is different again from an unexpected property. The validator can distinguish these cases because the schema contains the information needed to make those comparisons.
+
+For example:
+
+```json
+{
+    "name": "Dragon",
+    "baseHealth": 4
+}
+```
+
+can satisfy a schema expecting a string `name` and integer `baseHealth`.
+
+By contrast:
+
+```json
+{
+    "name": "Dragon",
+    "baseHealth": "4"
+}
+```
+
+contains a type mismatch.
+
+And:
+
+```json
+{
+    "name": "Dragon",
+    "unknownProperty": true
+}
+```
+
+may produce an additional-property error if the schema disallows properties that are not explicitly defined. The exact behavior depends on the generated schema and loader configuration, but the architecture provides the mechanism for making that distinction.
+
+---
+
+# 17. What the linter cannot guarantee
+
+A schema validator can establish structural correctness, but structural correctness is not the same thing as successful runtime loading. Consider:
+
+```json
+{
+    "name": "Dragon",
+    "texture": "Art/DoesNotExist.png"
+}
+```
+
+The JSON can be perfectly valid and can satisfy the schema's requirement that `texture` be a string. Nevertheless, the referenced image may not exist. The same issue occurs when a card references an ability, tribe, card, or other runtime object that has not been registered. The schema generally cannot know whether the external game object exists at runtime.
+
+The distinction can therefore be expressed as:
+
+```text
+JSON syntax valid
+        ≠
+schema valid
+        ≠
+runtime valid
+        ≠
+gameplay correct
+```
+
+These are four different levels of correctness. JSON syntax asks whether the document can be parsed. Schema validation asks whether the document has the expected structural shape. Runtime loading asks whether the loader can resolve every dependency and successfully construct the content. Gameplay correctness asks whether the resulting object behaves as the author intended. A strong debugging process checks these levels separately rather than treating every failure as "bad JSON."
+
+---
+
+# 18. File loading in full detail
+
+File loading is one of the areas where Nightly's refactor becomes easiest to appreciate. A traditional loader can make file discovery, parsing, validation, asset loading, and object construction look like one giant operation. Nightly instead exposes these responsibilities as separate architectural stages. This means the same discovery mechanism can potentially feed V1, V2, V3, and CSV support. It also means configuration can control where files are searched without requiring each content format to implement its own directory scanner.
+
+The documented default JSON origins are:
+
+```text
+Scripts
+Plugins/Scripts
+Cards
+Plugins/Cards
+```
+
+while the default CSV origins are:
+
+```text
+Sheets
+Plugins/Sheets
+```
+
+The documentation states that these paths are relative to the mod-specific folder under `plugins` and that JSONLoader recursively loads JSON files from the configured origins. This makes the configuration system more than a convenience setting. It defines the filesystem boundary within which the generic discovery mechanism operates.
+
+---
+
+# 19. Stage 1: Plugin initialization
+
+The first stage is BepInEx initialization. BepInEx discovers the Nightly plugin and invokes its startup path. The plugin then establishes the configuration, logging, and loader infrastructure required by later stages. At this point no individual card necessarily needs to have been converted yet. The system is preparing itself to interpret content.
+
+This separation is important because configuration must exist before discovery can occur. The loader cannot know which directories to scan until its origin settings have been initialized. Likewise, logging must be established before file-processing errors can be reported consistently. Initialization is therefore the foundation upon which the later file pipeline operates.
+
+---
+
+# 20. Stage 2: Configuration
+
+The configuration system determines where JSON and CSV files should be searched for and where schemas should be stored. The current Nightly documentation lists separate settings for JSON Loading Origination Path, CSV Loading Origination Path, Schema Save Path, verbose logging, additional information, summary information, and recursive plugin-level scanning.
+
+The defaults are:
+
+```text
+JSON:
+Scripts, Plugins/Scripts, Cards, Plugins/Cards
+
+CSV:
+Sheets, Plugins/Sheets
+
+Schema:
+ /Schemas
+```
+
+The JSON origin configuration is particularly useful because it allows a mod author to keep a familiar folder structure without forcing the user to manually configure every mod. The documentation explicitly says the default paths are intended to make mods work without user configuration.
+
+---
+
+# 21. Stage 3: File discovery
+
+`FindFiles` searches the configured locations for candidate files. Its job is to identify files rather than understand their contents. This is important because a generic filesystem layer can operate without knowing what a card ability or encounter means. It only needs to know which extensions represent supported loader inputs.
+
+The distinction also makes recursive scanning easier to reason about. The configuration determines the starting locations, and the finder determines whether the configured scan should recurse through subdirectories. The Nightly documentation additionally exposes a compatibility option called `Recursively Scan At Plugin Level`, which allows the finder to recurse from the plugin level rather than only from the configured path levels. This option exists specifically to accommodate older or unusual mod folder structures.
+
+---
+
+# 22. Stage 4: Classification
+
+Once candidate files have been discovered, the loader has to determine what format they represent. Conceptually:
+
+```text
+.jldr
+    → V1
+
+.jldr2
+    → V2
+
+.jldr3
+    → V3 pathway
+
+.csv
+    → CSV pathway
+```
+
+The extension establishes the broad loader generation, but V2 also uses filename conventions to identify particular content subsystems. For example, starter decks and encounters use special suffixes. The current Nightly documentation similarly explains that different JSONLoader support sections correspond to different kinds of data.
+
+Classification therefore happens at more than one level. The file extension tells the system which generation of loader should understand the document, while filename conventions and document structure can determine which specific object model should receive it. This is why it is inaccurate to say that every `.jldr2` file is simply a card.
+
+---
+
+# 23. Stage 5: Example-file filtering
+
+Nightly retains explicit handling for `_example` files. This is important because documentation and source repositories commonly ship examples alongside actual mod content. If the loader indiscriminately loaded every supported file, example documents could accidentally become real cards, decks, tribes, or other runtime objects. The `_example` convention therefore provides a simple mechanism for keeping instructional material in a package without treating it as production content.
+
+This feature also illustrates why generalized file discovery needs content-aware filtering. A filesystem scanner can find the file, but a later loader stage needs to decide whether that file should actually enter the content pipeline. The same principle applies to other forms of exclusion or classification. Discovery answers what exists, while loading determines what should be interpreted.
+
+---
+
+# 24. Stage 6: Parsing
+
+After classification and filtering, the relevant support layer parses the document. V1 parsing creates a representation appropriate for the V1 card model, while V2 parsing understands V2-specific structures such as `modPrefix`, starter decks, tribes, and encounters. A CSV pathway can interpret rows and columns rather than JSON objects. The generic loader infrastructure does not need to understand all of these details because those details belong to the format-specific support layer.
+
+This is one of the major benefits of the architecture. If the same filesystem and logging system can feed different parsers, a new format does not need to reinvent basic plugin discovery. Likewise, changes to the filesystem configuration can potentially benefit every supported format simultaneously. The format layer remains focused on what makes that format different.
+
+---
+
+# 25. Stage 7: Schema validation
+
+Where schema validation applies, the parsed document can be checked against the appropriate schema before conversion proceeds. This allows structural problems to be reported while the information is still in a form that can be tied directly to JSON properties. A type mismatch can therefore be reported as a JSON problem instead of becoming an obscure runtime conversion failure.
+
+This stage is especially valuable for complex nested structures. An encounter document can contain turns, which can contain card information, which can contain several numeric and string properties. Without recursive schema validation, an error deep inside that structure could be difficult to diagnose. With schema validation, the loader can compare each nested node against the corresponding structural expectation.
+
+---
+
+# 26. Stage 8: Object construction
+
+After parsing and validation, the document becomes an intermediate representation such as `CardObject` or a V2-specific object model. This is the point at which the loader has translated generic serialized data into a typed representation it knows how to convert. The intermediate representation provides a stable place to perform operations such as image assignment and field-specific transformation.
+
+This stage is important because JSON is deliberately generic. The runtime API is not. A JSON string such as `"Nature"` has meaning only after the loader interprets it as the appropriate enum or game concept. The intermediate object therefore represents the stage at which generic serialization becomes domain-specific data.
+
+---
+
+# 27. Stage 9: Image resolution
+
+Artwork fields require additional processing. A path such as `"Art/Dragon.png"` must be resolved relative to the appropriate plugin location, checked for existence, read, and converted into the representation expected by the runtime object. Nightly's development history also records support for Base64 images and filename-only recursive lookup. The latter allows a filename to be supplied without necessarily specifying the complete relative path, although explicit paths remain easier to reason about.
+
+The separation between image scanning and card conversion is important here. The card model should not need to know how the filesystem is searched. Instead, the image subsystem can resolve the asset and then provide the result to the object through operations such as `SetImage`. This keeps asset resolution reusable across content formats.
+
+---
+
+# 28. Stage 10: Conversion
+
+Conversion transforms the loader-side representation into the corresponding runtime/API representation. This is where fields such as attack, health, abilities, tribes, artwork, costs, and other properties stop being abstract JSON data and become actual game configuration. The conversion process may also have to resolve names into existing objects or map strings onto enums and other runtime types.
+
+Because conversion is downstream from validation, it can assume a greater degree of structural correctness. It still cannot assume that every external dependency exists, however. A valid string can still refer to an invalid ability or missing card. This is why runtime diagnostics remain necessary even when schema validation succeeds.
+
+---
+
+# 29. Stage 11: API registration
+
+The final stage is interaction with the underlying Inscryption modding API. The loader either creates new content or modifies an existing object depending on the semantics of the document. This is where JSONLoader's relationship with the Inscryption API becomes clear. JSONLoader is not itself the entire game's modding API. It is a declarative content-loading layer that ultimately relies on the API to produce or modify runtime objects.
+
+The resulting architecture is therefore:
+
+```text
+JSON
+  ↓
+JSONLoader
+  ↓
+Inscryption API
+  ↓
+runtime content
+```
+
+This also explains why JSONLoader versions are historically tied to API generations. When the underlying API changes significantly, the loader's conversion layer may need to change even if the author-facing JSON remains superficially similar.
+
+---
+
+# 30. Why `FindFiles` and `LoadFiles` are separate
+
+Separating discovery from loading prevents every format from developing its own filesystem implementation. Without this separation, the architecture could gradually become:
+
+```text
+V1 file scanner
+V2 file scanner
+V3 file scanner
+CSV scanner
+```
+
+Each scanner could develop slightly different recursion rules, exclusion rules, path handling, and logging behavior. Such duplication is particularly dangerous in a framework because users would have to remember different folder conventions depending on which content type they were creating.
+
+Nightly instead aims for:
+
+```text
+one discovery system
+       |
+       +--> V1
+       +--> V2
+       +--> V3
+       +--> CSV
+```
+
+This means a filesystem-level feature can potentially benefit every format. The configuration system's separate JSON and CSV origins are a concrete example of this generalized approach.
+
+---
+
+# 31. Image loading in depth
+
+Nightly supports multiple conceptual forms of image input. The simplest is an explicit relative path, such as:
+
+```json
+"texture": "Art/Dragon.png"
+```
+
+This gives the loader a deterministic location to search. The second form is filename-oriented lookup, where the author supplies a filename and the Nightly implementation can recursively search the plugin area. The development changelog records filename-only image lookup as a feature added during the early Nightly releases. The third form is Base64 data, which embeds the image representation directly into the JSON.
+
+Each representation has different maintenance consequences. Relative paths keep JSON small and allow artwork to be edited independently of the data file. Base64 makes a JSON document more self-contained but can make the document much larger and harder to inspect manually. Filename-only searching is convenient but less explicit because multiple files could potentially share the same name. For long-lived mods, explicit relative paths are therefore generally easier to audit.
+
+---
+
+# 32. V1 in depth
+
+V1 is the original JSONLoader generation and is fundamentally card-focused. Its file extension is `.jldr`, and its feature set is much narrower than the later V2 system. The current Nightly documentation describes V1 as supporting cards exclusively with limited modded-library support and explicitly characterizes it as a maintenance version rather than a generation intended for new feature development.
+
+The V1 design is also visibly different from V2. Several concepts are represented as nested objects, including evolution, tail, and IceCube information. V1 also predates the more systematic V2 identity model built around `modPrefix`. This means V1 is valuable not only historically but architecturally because it shows the kind of card-centric representation that V2 subsequently reorganized.
+
+---
+
+# 33. V1 fields in detail
+
+The current Nightly documentation identifies V1 fields including:
+
+```text
+fieldsToEdit
+name
+displayedName
+description
+metaCategories
+cardComplexity
+gemColors
+specialStatIcon
+tribes
+traits
+specialAbilities
+abilities
+customAbilities
+customSpecialAbilities
+evolution
+defaultEvolutionName
+tail
+iceCube
+flipPortraitForStrafe
+onePerDeck
+appearanceBehavior
+texture
+altTexture
+tailLostPortrait
+```
+
+The documentation describes `name` as the in-code identity and recommends a unique prefix for new cards. `displayedName` is the player-facing name, while `description` provides card flavor text. `metaCategories`, `traits`, `tribes`, `abilities`, and `specialAbilities` are represented as arrays of names, with V1's support for some categories being limited to vanilla values.
+
+Artwork fields are particularly concrete. The documentation describes `texture`, `altTexture`, and tail-related artwork as paths localized to the Plugins folder and identifies PNG requirements for those assets. This demonstrates that JSONLoader is not only a data parser but also an asset-resolution system. The loader has to turn those path strings into actual textures that can be assigned during conversion.
+
+---
+
+# 34. V1 nested objects
+
+## `EvolveData`
+
+`EvolveData` represents the two pieces of information required for the V1 evolution structure: the card that the current card becomes and the number of turns required before the transformation. The nested form makes the relationship explicit because both values belong to one conceptual behavior. It also means the schema has to describe an object inside the card rather than simply two independent primitive fields.
+
+A representative structure is:
+
+```json
+{
+    "name": "MyMod_EvolvedCard",
+    "turnsToEvolve": 2
+}
+```
+
+The exact accepted values depend on the loader and the referenced card. The important structural point is that `evolution` is an object and its children have different types. The schema therefore needs to represent both the nested object and the integer field inside it.
+
+## `TailData`
+
+`TailData` represents information associated with the loose-tail behavior. It contains the identity of the tail-related card and the portrait that should be used after the tail is lost. This means the object combines a gameplay identity with an artwork reference. The loader must therefore handle both ordinary string data and image resolution as part of the conversion process.
+
+A representative structure is:
+
+```json
+{
+    "name": "MyMod_Tail",
+    "tailLostPortrait": "Art/TailLost.png"
+}
+```
+
+The object is important architecturally because it demonstrates why nested schema handling is necessary. One property of the card contains another structured object, and one of that object's properties is itself an artwork path.
+
+## `IceCubeData`
+
+`IceCubeData` identifies the card associated with the IceCube behavior. The Nightly documentation describes `creatureWithin` as the in-code name of the card that the IceCube will leave behind. The property is therefore a string identity rather than an arbitrary display name. The loader must eventually resolve that identity into the corresponding runtime card relationship.
+
+A representative structure is:
+
+```json
+{
+    "creatureWithin": "MyMod_Creature"
+}
+```
+
+The documentation also notes that the behavior has a default when left empty in the relevant V1 implementation. This is a good example of why schema validity and gameplay behavior are different concepts. An empty value may be structurally accepted while causing the runtime system to apply a default.
+
+---
+
+# 35. V2 in depth
+
+V2 represents the major expansion of JSONLoader. It was rewritten for Inscryption API 2.0 and uses `.jldr2`. Unlike V1, it is not limited to cards and eventually became the foundation for a much broader content-authoring system. Starter decks, Configils, tribes, encounters, talking cards, regions, items, and other features were added over the V2 release series.
+
+One of the most important architectural changes was the explicit separation of `name` and `modPrefix`. V2 treats the prefix as an in-code identifier that participates in the final internal identity. This makes collision avoidance a first-class concern rather than something left entirely to individual authors. The current Nightly documentation describes the same V2 distinction, stating that `name` is the part after `modPrefix` and `modPrefix` is the in-code identifier preceding it.
+
+---
+
+# 36. `modPrefix` in depth
+
+Suppose an author writes:
+
+```json
+"name": "Dragon",
+"modPrefix": "MyMod"
+```
+
+The loader conceptually treats the resulting identity as:
+
+```text
+MyMod_Dragon
+```
+
+The exact internal implementation should be checked against the target version, but the identity principle is stable in the documented V2 model. The player-facing name can still be simply `"Dragon"`. This means the internal identity and displayed name serve different purposes.
+
+That separation is critical because multiple mods can reasonably want to create a card called "Dragon." If both simply use the same internal identity, the loader and game have no reliable way to distinguish them. If each uses a unique prefix, the internal identities become different while the player-facing names can remain identical. `modPrefix` is therefore not merely a naming convention. It is part of JSONLoader's collision-avoidance model.
+
+---
+
+# 37. V1 versus V2 card representation
+
+V1 commonly represents certain behaviors through nested objects:
+
+```text
+evolution
+    ├── name
+    └── turnsToEvolve
+
+tail
+    ├── name
+    └── tailLostPortrait
+
+iceCube
+    └── creatureWithin
+```
+
+V2 flattens several of these relationships into fields such as:
+
+```text
+evolveIntoName
+evolveTurns
+tailName
+tailLostPortrait
+iceCubeName
+```
+
+The flattening is not merely a cosmetic rewrite. It changes the shape of the serialized contract and therefore affects schemas, editors, conversion code, and compatibility. It also makes certain common card properties easier to read because related values are placed directly on the card object. This is one example of why a V2 document should not be assumed to be a V1 document with a different file extension.
+
+---
+
+# 38. V2 card fields in detail
+
+The documented V2 model includes:
+
+```text
+fieldsToEdit
+name
+modPrefix
+displayedName
+description
+metaCategories
+cardComplexity
+temple
+baseAttack
+baseHealth
+hideAttackAndHealth
+bloodCost
+bonesCost
+energyCost
+gemsCost
+specialStatIcon
+tribes
+traits
+abilities
+specialAbilities
+evolveIntoName
+evolveTurns
+defaultEvolutionName
+tailName
+tailLostPortrait
+iceCubeName
+flipPortraitForStrafe
+onePerDeck
+appearanceBehaviour
+texture
+altTexture
+emissionTexture
+pixelTexture
+titleGraphic
+decals
+extensionProperties
+```
+
+The current Nightly documentation confirms several of these fields and provides explanations for their types and meanings. For example, `temple` is a string, attack and health are integers, cost fields are integers, and `gemsCost` is an array of gem-color names.
+
+One subtle compatibility issue is spelling. V1 uses `appearanceBehavior`, while the documented V2 field is `appearanceBehaviour`. JSON keys are exact strings, so a spelling difference is not something a parser should be expected to "understand automatically." This is precisely why schema validation is useful when migrating between generations. The schema can expose the exact property names expected by the target loader.
+
+---
+
+# 39. Exact JSON examples: evidence levels
+
+The earlier report correctly recognized that examples need qualification, but the distinction deserves to be made even more explicitly. There are at least three categories of JSON example:
+
+```text
+1. Official published example
+2. Source/schema-derived structure
+3. Illustrative example
+```
+
+An official published example is the strongest evidence for how a documented feature is intended to be written. A source/schema-derived example can be technically precise for the examined implementation but may still be tied to a particular Nightly build. An illustrative example is useful for teaching concepts but should never be described as an exact drop-in document unless the schema or source has been checked.
+
+This distinction is especially important for card objects. A card schema can contain many optional properties, and the stable documentation explicitly says that the name is required while other fields can have defaults. Therefore, a huge JSON object containing every possible property can actually be less useful than a minimal object containing only the values the author intends to change. The report consequently uses official documented examples where available and labels schema-shaped card examples as representative.
+
+---
+
+# 40. Official V2 starter-deck structure
+
+Starter decks are a good example of a structure that can be quoted with considerably greater confidence because the V2 documentation explicitly defines the root object and its `decks` array. A documented structure is:
+
+```json
+{
+    "decks": [
+        {
+            "name": "DeckName1",
+            "iconTexture": "icon.png",
+            "cards": [
+                "Card1",
+                "Card2",
+                "Card3"
+            ]
+        },
+        {
+            "name": "DeckName2",
+            "iconTexture": "icon2.png",
+            "cards": [
+                "Card4",
+                "Card5",
+                "Card6"
+            ]
+        }
+    ]
+}
+```
+
+The significance of this example is not merely that it shows syntax. It demonstrates that V2 uses different root models for different content systems. An author who expects every `.jldr2` file to have a card-like root object will therefore misunderstand the format. Starter decks have a collection-oriented root containing `decks`, and each deck has its own object structure.
+
+The current Nightly documentation similarly defines `decks` as a `StarterDeckInfo` array and documents fields such as `name`, `modPrefix`, `title`, `cards`, `iconTexture`, and `unlockLevel`. This provides a useful example of how a V2 content model can be represented in a schema and then validated recursively.
+
+---
+
+# 41. V2 starter decks in depth
+
+A starter-deck file is identified using the documented `_deck.jldr2` naming convention. The root contains a `decks` array, meaning the document can define multiple starter decks rather than representing only one deck. Each deck has its own internal identity, display title, card list, icon, and unlock level. This is different from ordinary card JSON because the card is no longer the top-level unit of serialization.
+
+The `cards` array contains card identities rather than complete card objects. That means the deck definition assumes that those cards already exist or will exist by the time the deck is registered. This is an example of a cross-object reference inside JSONLoader. Schema validation can verify that the array contains strings, but it cannot by itself guarantee that every referenced card exists in the runtime card registry.
+
+---
+
+# 42. V2 tribes
+
+Tribe documents use a dedicated root structure containing a `tribes` array. A documented example is:
+
+```json
+{
+    "tribes": [
+        {
+            "name": "TribeName1",
+            "guid": "YourModGuid",
+            "tribeIcon": "tribeicon_custom1.png",
+            "appearInTribeChoices": true,
+            "choiceCardBackTexture": "card_rewardback_custom1.png"
+        },
+        {
+            "name": "TribeName2",
+            "guid": "YourModGuid",
+            "appearInTribeChoices": false
+        }
+    ]
+}
+```
+
+The structure demonstrates several recurring JSONLoader patterns. A root collection contains objects, each object has identity fields and optional presentation fields, and artwork is represented by paths. The schema must therefore recursively describe an array of objects. The loader must also resolve the artwork paths and eventually register the tribe through the underlying API.
+
+The documentation further notes behavior concerning choice-card-back textures. This illustrates why an author should not assume that every field must always be supplied merely because it exists in the schema. Some properties can have defaults or derived behavior. The exact behavior should be checked against the documentation and schema for the loader version being targeted.
+
+---
+
+# 43. V2 encounters
+
+Encounter files use the documented `_encounter.jldr2` naming convention and have a substantially nested structure:
+
+```json
+{
+    "name": "",
+    "minDifficulty": 0,
+    "maxDifficulty": 0,
+    "regions": [""],
+    "dominantTribes": [""],
+    "randomReplacementCards": [""],
+    "redundantAbilities": [""],
+    "turns": [
+        {
+            "cardInfo": [
+                {
+                    "card": "",
+                    "randomReplaceChance": 0,
+                    "difficultyReq": 0,
+                    "difficultyReplacement": ""
+                }
+            ]
+        }
+    ]
+}
+```
+
+This is an excellent example of why recursive schema generation matters. The root is an object. `regions` is an array of strings. `turns` is an array of objects. Each turn contains `cardInfo`, which is another array of objects. Those objects then contain strings and numeric values.
+
+A shallow schema system would struggle to describe this accurately. Nightly's object and array handlers are designed precisely for this kind of nested structure. The linter can then walk through the same hierarchy when validating an encounter. This demonstrates that the schema infrastructure is not merely a convenience for cards. It is a foundation for describing arbitrarily nested content models.
+
+---
+
+# 44. V2 content beyond cards
+
+V2's historical expansion is one of the strongest reasons not to treat JSONLoader as merely a card serializer. The release history shows additions for starter decks, Configils, card and sigil reloading, tribes, encounters, gramophones, talking cards, masks, languages, translations, encounter overrides, emissions, custom tribes, partial card overrides, regions, power statistics, traits, items, bottled cards, Base64 textures, and additional serialized data types.
+
+The important point is that these additions were not all introduced simultaneously. V2 grew incrementally, which means the mature stable implementation contains a large amount of accumulated behavior. Nightly therefore cannot be evaluated solely by asking whether it has a "V3 card format." Its broader purpose is to create an architecture capable of hosting many kinds of content without continuing to accumulate unrelated infrastructure inside one monolithic implementation.
+
+---
+
+# 45. V1 release history, version by version
+
+The published V1 inventory is:
+
+```text
+1.0.1
+1.1.0
+1.1.1
+1.2.0
+1.2.1
+1.3.3
+1.3.5
+1.3.6
+1.3.7
+1.3.8
+1.3.9
+1.3.10
+1.3.11
+1.4.0
+1.5.0
+1.5.1
+1.5.2
+1.5.3
+1.6.0
+1.6.1
+1.7.0
+1.7.1
+1.7.2
+```
+
+The historical changelog does not provide an equally detailed functional description for every patch release. It is therefore important not to manufacture a feature for a version merely because the version exists. Where the changelog identifies a distinct feature or fix, that feature is described below. Where it does not, the release is identified as a maintenance release rather than assigned an invented purpose.
+
+## 1.0.1
+
+1.0.1 represents the early published V1 baseline. The available historical material does not provide enough evidence to construct a complete field-by-field feature list for that specific patch. It should therefore be treated as the starting point of the published V1 line rather than ascribed undocumented features. The broader V1 model establishes that the system was card-focused. Later releases demonstrate how that initial model was expanded and repaired.
+
+## 1.1.0
+
+1.1.0 is an early V1 release for which the available changelog evidence does not justify attributing a distinct major feature. It belongs to the period in which the loader's basic card model was being maintained and developed. It is therefore safer to describe it as an early V1 maintenance/development release. This approach avoids confusing the existence of a version with evidence of a particular feature.
+
+## 1.1.1
+
+1.1.1 is another early maintenance/compatibility release. The available source material does not expose a sufficiently precise feature description to justify inventing one. Its historical significance is therefore primarily that it belongs to the pre-1.2 V1 development sequence. The first clearly documented structural expansion appears with 1.2.0.
+
+## 1.2.0
+
+1.2.0 added the evolution, tail, and IceCube parameter structures. This is a major structural milestone because these behaviors require more than the flat card properties used by simpler card definitions. The addition of nested data objects meant that the loader had to represent relationships between a card and other cards or assets. These structures later became part of the compatibility surface that Nightly still has to understand.
+
+## 1.2.1
+
+1.2.1 addressed API compatibility. This is important historically because it demonstrates that JSONLoader has always had to track the underlying Inscryption API. A loader can preserve its JSON syntax while still needing changes to its conversion layer when the underlying API evolves. This precedent is useful when interpreting the later Nightly refactor.
+
+## 1.3.3
+
+1.3.3 is a published V1 maintenance release. The available changelog evidence does not provide a distinct feature description sufficient to characterize it more specifically. It should therefore be treated as part of the incremental stabilization of V1. The absence of a feature note is not evidence that nothing changed internally, only that the published historical record does not provide a reliable feature-level description.
+
+## 1.3.5
+
+1.3.5 is another published V1 maintenance release. No separate major functionality is safely attributable from the available changelog material. It belongs to the period in which the existing V1 architecture was being repaired and refined. It should not be assigned a fabricated feature simply to make the release table appear more complete.
+
+## 1.3.6
+
+1.3.6 is a published maintenance release. The available record does not justify a distinct feature claim for this patch. Its inclusion is nevertheless important because the user-requested research concerns the complete published version sequence rather than only major versions. This illustrates why release-history research needs to distinguish release inventory from feature inventory.
+
+## 1.3.7
+
+1.3.7 is another maintenance release in the V1 sequence. The available changelog evidence does not identify a sufficiently specific major feature to report. It therefore represents incremental development between the better-documented changes of the surrounding releases. This distinction is maintained throughout the report.
+
+## 1.3.8
+
+1.3.8 addressed texture-related problems. This matters because artwork is a significant part of JSONLoader's functionality and image fields are processed differently from ordinary strings. A texture assignment bug can therefore prevent an otherwise structurally valid card from appearing correctly. The fix is also part of the historical path toward Nightly's later centralized image-scanning architecture.
+
+## 1.3.9
+
+1.3.9 addressed further texture assignment behavior. The repeated attention to artwork demonstrates that image handling was already a significant source of loader complexity during V1. This becomes relevant later because Nightly separates image scanning from content parsing rather than treating image paths as ordinary card strings. The history therefore supports the architectural motivation for a reusable artwork subsystem.
+
+## 1.3.10
+
+1.3.10 added or repaired PNG validation. This means the loader began treating artwork files as something that could be checked rather than blindly assumed to be valid. Such validation is an early example of moving failures closer to the point where authors can understand them. It also foreshadows the broader Nightly philosophy of validating data before attempting runtime conversion.
+
+## 1.3.11
+
+1.3.11 fixed an issue associated with the PNG check. This is another example of the difference between adding a feature and making that feature reliable. Validation logic can itself contain bugs, so the release history records the normal maintenance process of introducing and correcting tooling. It also reinforces that image handling has long been part of JSONLoader's compatibility surface.
+
+## 1.4.0
+
+1.4.0 replaced Unity's `JSONUtility` approach with TinyJson. Parser choice matters because different serializers have different behavior around types, missing values, arrays, and object construction. Changing parsers can therefore affect the compatibility of existing JSON even when the visible file extension remains unchanged. This release is consequently more architecturally significant than its version number might suggest.
+
+## 1.5.0
+
+1.5.0 was a substantial V1 maintenance and refactoring release. It included API 1.11 compatibility, improved error checking, default-deck fallback behavior, changes involving base-game health and meta-categories, and handling around evolution and tail data. The release also involved parser and utility changes. This demonstrates that V1 had already become more than a trivial JSON-to-card converter and required a meaningful amount of compatibility logic.
+
+## 1.5.1
+
+1.5.1 is a maintenance release in the V1 line. The available changelog does not provide a sufficiently distinct feature description to attribute a major addition. It belongs to the stabilization sequence following the larger 1.5.0 changes. Treating it as maintenance rather than inventing a feature is the most defensible historical description.
+
+## 1.5.2
+
+1.5.2 is another V1 maintenance release. No independently verified major feature is attached to it here because the available changelog evidence does not justify one. This is consistent with the way patch releases should be represented in a technical history. A complete version inventory does not require every patch to have an invented narrative.
+
+## 1.5.3
+
+1.5.3 continues the V1 maintenance sequence. The available historical information does not identify a distinct major feature for this version. It is therefore included as a published release but not assigned unsupported behavior. This distinction keeps the release history factual rather than speculative.
+
+## 1.6.0
+
+1.6.0 added custom ability support. This was a significant expansion because cards could now participate in modded ability systems rather than being restricted to the existing vanilla ability set. The loader therefore had to represent additional ability information and integrate it with the underlying API. This is an early example of JSONLoader moving toward an extensible modding layer rather than merely serializing vanilla card properties.
+
+## 1.6.1
+
+1.6.1 fixed handling associated with empty abilities. This may appear minor, but empty collections are a common edge case in declarative formats. A loader must distinguish between "no abilities were supplied," "an empty ability list was supplied," and "the field is malformed." Fixing such behavior improves reliability for both minimal cards and generated documents.
+
+## 1.7.0
+
+1.7.0 included a temple-related fix, custom special abilities, custom `.jldr` behavior, `bloodCost`, utility refactoring, and cleanup of redundant evolution/tail variables. The release therefore represents another step toward a more capable V1 model. It also shows the beginnings of the tension that eventually motivates a larger rewrite: the loader is accumulating special cases, new content types, and compatibility logic within a format that began as a relatively focused card system.
+
+## 1.7.1
+
+1.7.1 addressed ancillary discrepancies and maintenance issues. The available record does not support assigning a separate major feature to this release. It should therefore be understood as part of the stabilization process around the final V1 line. Its significance is primarily historical because it precedes the final 1.7.2 maintenance release.
+
+## 1.7.2
+
+1.7.2 introduced `_example` exclusion behavior. This feature became important to the later generalized loader because mod packages frequently contain documentation or example files that should not become actual runtime content. The mechanism illustrates the need for file-level semantics beyond simply "load every supported extension." Nightly subsequently retained this concept in its broader file-discovery architecture.
+
+---
+
+# 46. V2 release history, version by version
+
+The published V2 inventory is:
+
+```text
+2.0.0
+2.0.1
+2.1.0
+2.1.1
+2.2.0
+2.2.1
+2.2.2
+2.2.3
+2.2.4
+2.2.5
+2.3.0
+2.3.1
+2.4.0
+2.4.1
+2.4.2
+2.4.3
+2.4.4
+2.4.5
+2.5.0
+2.5.1
+2.5.2
+2.5.3
+2.5.4
+2.6.0
+2.7.0
+```
+
+V2 is substantially easier to describe version by version because its changelog records a sequence of clearly identifiable feature expansions. The resulting history shows why stable 2.7.0 contains such a broad feature set. It also explains why Nightly should not be assumed to have complete feature parity merely because it is the next architectural generation.
+
+## 2.0.0
+
+2.0.0 was the major rewrite for Inscryption API 2.0. It introduced `.jldr2` and broke backward compatibility by default, while providing a mechanism for older JLDR content to be converted or supported. This is a fundamental version boundary rather than an ordinary feature release. It demonstrates that JSONLoader has historically treated major API changes as opportunities to redesign its serialization and conversion architecture.
+
+## 2.0.1
+
+2.0.1 fixed problems involving JLDR-to-JLDR2 conversion and base-game card editing. The base-game editing behavior also moved toward directly modifying the existing card rather than relying on the earlier event-based approach. This distinction is important because it established the direct-edit model later represented by `fieldsToEdit`. The release therefore strengthened the semantic separation between creating new content and changing existing content.
+
+## 2.1.0
+
+2.1.0 added starter-deck support. This was the first major step beyond card-centric JSON because a starter deck is a collection-level object containing references to multiple cards. The loader consequently needed a new root structure and new object model. This release provides an early example of why V2 eventually required a more generalized architecture.
+
+## 2.1.1
+
+2.1.1 added Configils. Configils introduced behavior and configuration beyond static card definitions. The loader therefore expanded into systems where JSON could describe more than the properties of a card. This feature helped establish V2 as a general mod-content loader rather than simply a card serializer.
+
+## 2.2.0
+
+2.2.0 added an API for adding cards. This is important because it indicates that JSONLoader itself was developing an API-facing programming layer in addition to its file format. The distinction becomes relevant when considering Nightly compatibility: file-format compatibility and code-level API compatibility are separate concerns. A mod that calls an old API method may need changes even if its JSON files remain valid.
+
+## 2.2.1
+
+2.2.1 added card and sigil reloading and addressed Configil-related issues. Reloading is particularly useful during development because authors can iterate on data without restarting the entire game for every small change. It also increases the importance of predictable file discovery and state management. This is another example of the stable V2 system accumulating practical authoring features.
+
+## 2.2.2
+
+2.2.2 added tribe support. Tribes are shared classification objects rather than properties belonging exclusively to one card. This required the loader to create and register a new category of game content. The feature also laid groundwork for later interactions between custom tribes and cards.
+
+## 2.2.3
+
+2.2.3 added encounter support and introduced `GetSlot()` behavior. Encounters are substantially more nested than ordinary cards because they contain turn structures and card information. This release therefore increased the complexity of the JSON object model. It is one of the clearest historical examples of why recursive schema generation and validation become increasingly valuable as the loader grows.
+
+## 2.2.4
+
+2.2.4 added gramophone support. This demonstrates continued expansion into non-card content. Each new system increases the number of object types and file conventions the loader must understand. The historical accumulation of these systems is one of the reasons a generalized architecture becomes attractive.
+
+## 2.2.5
+
+2.2.5 was a maintenance release. The available historical material does not justify attaching a separate major feature to it. It belongs to the continuing stabilization of the growing V2 implementation. Its inclusion in the version inventory is nevertheless important for completeness.
+
+## 2.3.0
+
+2.3.0 added talking-card support. Talking cards introduce additional presentation and dialogue-related data beyond ordinary card properties. This further expands the kinds of objects and behaviors JSONLoader can describe. It also demonstrates how the loader's scope had moved well beyond simple static card construction.
+
+## 2.3.1
+
+2.3.1 was a maintenance release following the talking-card addition. No separate major feature is assigned here without stronger changelog evidence. The release belongs to the stabilization cycle of the 2.3 generation. This is another example of why feature history and release inventory should be distinguished.
+
+## 2.4.0
+
+2.4.0 substantially improved Configil performance and functionality. The release introduced additional variables and improved several behavior systems. Configils are especially relevant because they involve actions and runtime behavior rather than simply declarative card fields. The resulting implementation complexity reinforces the need for clearer separation between general infrastructure and content-specific logic.
+
+## 2.4.1
+
+2.4.1 is a maintenance and patch-notes release. The available history does not justify assigning it a major new content system. It belongs to the continuing refinement of the 2.4 generation. Its presence demonstrates the iterative nature of stable V2 development.
+
+## 2.4.2
+
+2.4.2 restored an important file. This is a reminder that release engineering and repository state can be just as important as code features. A missing file can break a package even when the underlying feature implementation is correct. Nightly's later packaging and build refactors therefore have practical significance beyond source-code organization.
+
+## 2.4.3
+
+2.4.3 actually added the file that had been intended in the previous maintenance change. This release is therefore primarily a packaging/repository correction. It should not be inflated into a new user-facing feature. Its inclusion is useful because it documents the real-world maintenance process of the project.
+
+## 2.4.4
+
+2.4.4 is a maintenance release without a major separately documented feature addition. It continues the stabilization of the mature V2 implementation. The absence of a major changelog entry should not be interpreted as proof that the package contained no changes at all. It simply means that the available published history does not support a more specific claim.
+
+## 2.4.5
+
+2.4.5 added or corrected additional Configil triggers and behavior. This continued the trend of Configil becoming a substantial part of the V2 system. The feature history demonstrates how JSONLoader's scope grew through many specialized systems rather than through one single V2 feature expansion. This accumulated complexity is relevant to understanding the eventual architectural refactor.
+
+## 2.5.0
+
+2.5.0 raised the API requirement to 2.18.2 and added custom masks, custom languages, translations, encounter overrides, and export functionality. These features greatly expanded the loader's interaction with game presentation and localization systems. The current stable package documentation also warns that its export system is broken and should not be used, which is an important practical limitation for authors. A mature stable release can therefore still contain individual features that should be avoided.
+
+## 2.5.1
+
+2.5.1 improved encounter importing, particularly when encounters referenced cards from mods. It also added better invalid-name suggestions and more detailed errors. This is significant because error diagnostics are part of the authoring experience. The loader was no longer only responsible for making content work; it was also becoming responsible for explaining why content did not work.
+
+## 2.5.2
+
+2.5.2 addressed emissions, custom tribe loading, partial card overrides, Configil parameter parsing, hotkeys, and `_example` handling. Partial card overrides are particularly relevant to the later discussion of `fieldsToEdit` because they emphasize selective mutation rather than wholesale replacement. The `_example` behavior also demonstrates continued attention to packaging and authoring workflows. Together these features show the growing sophistication of the V2 loader.
+
+## 2.5.3
+
+2.5.3 added functionality involving `abilityLearnedDialogue`, `buffCards`, `changeAppearance`, and `OnDamageDirectly`. These additions show how far the loader had moved into runtime behavior and interaction systems. At this point JSONLoader was no longer merely describing static object properties. It was increasingly acting as a declarative interface to more dynamic Inscryption behavior.
+
+## 2.5.4
+
+2.5.4 changed example-file behavior and included maintenance corrections. Because the available record does not justify a larger feature description, this release is best treated as a refinement of the existing ecosystem. Its significance is partly in showing that seemingly small file-loading conventions can affect compatibility and package behavior. The `_example` convention eventually became part of the generalized Nightly discovery model.
+
+## 2.6.0
+
+2.6.0 was one of the broadest V2 releases. It added regions, power statistics, traits, items, bottled cards, Base64 textures, support for additional serialized types such as floats, colors, Vector2 values, arrays, private serialized fields, and public properties. It also included improvements to localization, exports, configuration, and error reporting. This release demonstrates how V2 was evolving toward a generalized serialization system even before the explicit Nightly refactor.
+
+## 2.7.0
+
+2.7.0 is the current stable version identified by the stable package documentation. Its changelog focuses heavily on build, repository, and packaging restructuring, including a new Thunderstore build process and improved organization. This makes it less of a new content-format generation and more of a mature maintenance/release-engineering milestone. The stable line therefore represents a feature-rich V2 implementation that has reached a relatively mature organizational stage.
+
+---
+
+# 47. Nightly release history
+
+The Nightly history requires more caution because the available documentation exposes a development line whose later releases do not all have equally detailed published changelog descriptions. The currently indexed package page identifies 0.1.3 as the latest version, and it continues to describe the package as a preview of future JSONLoader and CSVLoader functionality. Earlier research into the detailed Nightly changelog provides strong evidence for the early infrastructure work, particularly around 0.0.3 through 0.0.5.
+
+The verified early sequence is therefore best described as:
+
+```text
+0.0.3
+0.0.4
+0.0.5
+...
+0.1.3 currently indexed
+```
+
+Rather than inventing detailed features for every later release, this report describes the releases for which reliable feature-level evidence is available and treats later versions as published development iterations unless the current documentation provides a precise feature list.
+
+---
+
+# 48. Nightly 0.0.3
+
+0.0.3 introduced or substantially established the early Nightly infrastructure. This included JSON Schema loading/generation work, a more complete JSON linter, additional logging, image scanning, plugin-context propagation, V1 loader support, file logging, and related development infrastructure. The linter was described as substantial but not yet feature-complete, which is consistent with the development status of the branch.
+
+This release is important because it demonstrates that Nightly's purpose was already broader than creating a new card parser. Schema and linting were being treated as first-class infrastructure. File discovery and image handling were also being moved into reusable systems. The release therefore provides strong evidence for the claim that Nightly's defining change is architectural.
+
+---
+
+# 49. Nightly 0.0.4
+
+0.0.4 fixed V1 image regular expressions and added filename-only image lookup. It also added a compatibility option intended to help older JSONLoader mods and adjusted logging behavior. These changes demonstrate that compatibility was being treated as an explicit design concern rather than an accidental side effect.
+
+The filename-only image lookup is particularly interesting because it shows the image subsystem becoming more capable independently of the V1 card model. Instead of requiring every content type to implement its own artwork search, the shared scanner can locate assets according to general rules. This is precisely the kind of responsibility separation that the Nightly architecture is designed to encourage.
+
+---
+
+# 50. Nightly 0.0.5
+
+0.0.5 fixed IceCube boot-loading depth, automatic updating behavior associated with `allJLDRCardsPublic`, success logging, and a version-related loading issue. These fixes demonstrate that even early Nightly releases were dealing with the interaction between compatibility code, runtime initialization, and diagnostics. The presence of successful-load logging is particularly useful because a loader needs to communicate not only failures but also what it successfully discovered and registered.
+
+The IceCube fix also illustrates a broader point about declarative loaders. A JSON representation may be structurally correct while the runtime initialization sequence still exposes a bug. This is another reason schema validation cannot be treated as a complete substitute for runtime testing.
+
+---
+
+# 51. Nightly 0.0.6 through 0.1.3
+
+The current indexed package confirms the later Nightly releases as part of the development line and identifies 0.1.3 as the latest package version currently exposed by Thunderstore. The available documentation does not provide a sufficiently reliable feature-by-feature changelog for every one of those later releases to justify reproducing a detailed list from memory or inference. A responsible technical report should therefore distinguish "published release exists" from "specific feature has been independently verified." This is particularly important because Nightly is actively changing and internal implementations can move between releases.
+
+The later releases should therefore be treated as newer iterations of the same architectural project unless a particular feature is documented for the exact version under examination. When targeting a specific Nightly release, the appropriate source of truth is that release's source and current Wiki rather than an older 0.0.x source snapshot. This report consequently does not pretend that the early 0.0.5 class inventory is guaranteed to be byte-for-byte identical to 0.1.3.
+
+---
+
+# 52. What Nightly adds
+
+Nightly's most important additions are architectural rather than simply a larger list of card fields. The architecture introduces or reorganizes shared file discovery, schema generation, schema loading, linting, image scanning, configuration-driven origins, logging, metadata extraction, and version-specific support layers. The package documentation itself exposes separate configuration for JSON and CSV origins and describes V1 and V2 as support areas inside the new framework.
+
+Some of these capabilities existed in earlier stable JSONLoader forms. The important difference is that Nightly attempts to make them generalized subsystems rather than capabilities tightly coupled to one content format. That means the correct statement is not "Nightly invented every one of these features." The more accurate statement is that Nightly is reorganizing these capabilities into a reusable architecture capable of supporting multiple content generations.
+
+---
+
+# 53. Extension Properties
+
+The Extension Properties System is designed to allow JSONLoader to carry additional information belonging to other systems. This is important because a general-purpose content loader cannot realistically know every property that every other Inscryption mod might invent. If it attempted to hard-code every possible extension, the loader would become tightly coupled to the entire modding ecosystem.
+
+The documented authoring model is conceptually:
+
+```json
+{
+    "name": "Dragon",
+    "extensionProperties": {
+        "SomeOtherModProperty": "SomeValue"
+    }
+}
+```
+
+The property object therefore acts as an extension point. JSONLoader can preserve and expose the additional information without necessarily needing to understand its semantics itself. The receiving library or extension system can interpret the property according to its own contract.
+
+This is an important architectural idea because it prevents the main JSON schema from becoming a universal dictionary of every mod-specific field. The core loader remains responsible for core content, while extension systems can own their additional data. The current Nightly documentation explicitly describes this as a system primarily used on cards and explains that an `extensionProperties` object can be appended to JSON or CSV.
+
+---
+
+# 54. Fields To Edit
+
+`fieldsToEdit` is one of JSONLoader's most important semantic mechanisms because it establishes explicit mutation. The Nightly documentation describes the system as a way to modify an existing base-game item or other item by supplying a string array of fields to overwrite. It specifically gives `displayedName` as an example of a field that can be selected for editing.
+
+Consider:
+
+```json
+{
+    "fieldsToEdit": [
+        "displayedName"
+    ],
+    "name": "Stoat",
+    "displayedName": "Suspicious Stoat"
+}
+```
+
+The important information is not merely that `displayedName` appears in the JSON. The important information is that the author explicitly placed it inside `fieldsToEdit`. That communicates intent to the loader. The author is saying that this property is part of the mutation operation while unrelated properties should not automatically be interpreted as replacements.
+
+This is why `fieldsToEdit` should not be treated as a general duplicate-resolution mechanism. It identifies intended mutation of an existing object. If two unrelated mods both attempt to edit the same card, they have created an interaction between their modifications. The system does not automatically transform that situation into a conflict-free merge.
+
+---
+
+# 55. How Nightly handles duplicates
+
+Duplicate handling needs to be divided into several different concepts. Two files can have different filenames but define the same internal identity. Two files can contain identical data but represent separate intended objects. Two mods can intentionally modify the same existing object. Two definitions can accidentally collide because they omitted a unique prefix. These are different situations even though all of them might superficially be described as "duplicates."
+
+The safest categories are:
+
+```text
+Unique new card
+    ↓
+new identity
+
+Existing card + fieldsToEdit
+    ↓
+intentional mutation
+
+Two independent mods editing one object
+    ↓
+compatibility interaction
+
+Two new objects with same identity
+    ↓
+collision
+```
+
+The documented V2 model explicitly encourages `modPrefix` as part of identity, and the Nightly documentation describes the prefix/name relationship. A new modded card should therefore use a unique internal identity rather than relying on filename uniqueness. Two files called `Dragon.jldr2` and `Dragon2.jldr2` can still collide if both produce the same underlying identity.
+
+The important rule is that authors should **not assume undocumented last-write-wins behavior**. Unless the exact loader version documents a deterministic conflict-resolution order, relying on file discovery order or mod load order is fragile. A load-order accident is not a compatibility mechanism. Intentional modifications should use explicit identity and `fieldsToEdit`, while independent new content should use unique prefixes.
+
+---
+
+# 56. JSON Editor and Nightly
+
+JSON Editor is useful because it is driven by JSON Schema rather than by Inscryption-specific knowledge. It does not inherently know what a card, sigil, encounter, or tribe is. Instead, it receives a schema describing the structure of the document and generates an authoring interface from that description.
+
+The relationship is therefore:
+
+```text
+Nightly model
+      ↓
+JSON Schema
+      ↓
+JSON Editor
+      ↓
+JSON document
+      ↓
+Nightly
+```
+
+This makes Nightly's schema generator particularly important. Without a reliable schema, JSON Editor has no accurate description of what controls to display. The editor is therefore best understood as a client of the schema system rather than as an alternative JSONLoader implementation.
+
+The practical workflow is:
+
+```text
+C# model
+   ↓
+generated schema
+   ↓
+JSON Editor
+   ↓
+author-created JSON
+   ↓
+Nightly validation
+   ↓
+runtime conversion
+```
+
+JSON Editor should not be treated as the final authority. The installed Nightly version remains the authority because the schema and implementation can change between releases. A JSON document that appears correct in an old editor configuration can still fail against a newer loader schema.
+
+---
+
+# 57. Practical JSON Editor workflow
+
+A new author should first determine which loader generation they are targeting. V1 uses `.jldr`, V2 uses `.jldr2`, and the future V3 pathway is represented separately. The author should then obtain the schema corresponding to the specific content type and loader version rather than selecting an arbitrary JSON schema. Once the schema is loaded into JSON Editor, the editor can generate controls for the documented properties and nested structures. The author can fill those controls and inspect the resulting JSON.
+
+After copying the generated JSON into the appropriate file, the author should still run it through Nightly itself. This final validation step matters because the editor and loader can be using different schema versions or configurations. It also matters because JSON Editor cannot establish that referenced runtime objects or image files actually exist. The editor is therefore an authoring assistant, while Nightly remains the runtime authority.
+
+---
+
+# 58. Why generated schemas are especially useful
+
+Consider the difference between:
+
+```json
+"baseHealth": 4
+```
+
+and:
+
+```json
+"baseHealth": "4"
+```
+
+Both are valid JSON syntax, but they have different types. If the schema says `baseHealth` is an integer, the second form is structurally invalid. The same principle applies to arrays, booleans, nested objects, and other values.
+
+For example:
+
+```json
+"traits": []
+```
+
+is structurally an array, while:
+
+```json
+"traits": "BifurcatedStrike"
+```
+
+is a string. A schema can identify that mismatch immediately. This is why generated schemas are more useful than simply having a written list of field names. They encode the actual structural contract in a machine-readable form.
+
+---
+
+# 59. Wiki layout
+
+The Nightly Wiki is organized around multiple layers of documentation rather than one enormous page. The current package documentation identifies sections for general JSON/CSV API documentation, authoring, V1 support, V2 support, configuration, artwork, extension properties, fields-to-edit, maintainer documentation, logging, and reference material. The package explicitly warns that its older embedded documentation may become outdated and directs users toward the GitHub and Thunderstore Wiki systems for the most current material.
+
+The major topic map is:
+
+```text
+Home
+Installation
+JSON and CSV Loader API Documentation
+Artwork Form Support
+Configuration
+JSON Inscrybing
+JSONLoaderV1 Support
+JSONLoaderV2 Support
+JSONLoaderV3 Support
+CSVLoader Support
+Extension Properties System
+Fields To Edit System
+Maintainer Documentation
+JSON Object Tooltip Language
+Logging
+Tools
+Vanilla Card Names
+Vanilla Enums
+```
+
+The presence of separate maintainer documentation is significant. It indicates that the Wiki is not solely intended to teach mod authors how to write JSON. It also documents the architecture and conventions needed by people maintaining the loader itself.
+
+---
+
+# 60. Wiki topic-by-topic explanation
+
+## Home
+
+The Home page is the orientation point for the documentation ecosystem. It establishes what the project is and directs readers toward the appropriate areas of the Wiki. This becomes particularly important for Nightly because the package's own embedded documentation warns that it may become outdated. The Home page therefore functions as a navigation layer rather than simply a feature reference. For maintainers, it also establishes documentation conventions and contribution expectations.
+
+## Installation
+
+Installation explains how to place the loader and its dependencies into the Inscryption modding environment. The current Nightly documentation provides both mod-manager and manual installation paths and also contains platform-specific information for Steam Deck, Linux, and Mac. For a new author, this section is the boundary between having the game and actually having a working mod-development environment. It therefore belongs conceptually before JSON authoring rather than being treated as optional background.
+
+## JSON and CSV Loader API Documentation
+
+This is the umbrella section for the loader's supported formats and authoring systems. It establishes that the project is no longer only a JSON card loader. The inclusion of CSV documentation indicates that the architecture is intended to support tabular content workflows as well. It also provides the common foundation from which the V1 and V2 support pages can be understood.
+
+## Artwork Form Support
+
+Artwork documentation explains how asset paths and image representations are interpreted. This is important because an artwork property is not just an arbitrary string. The loader needs to resolve that string against the plugin filesystem or interpret an embedded representation. Understanding artwork support therefore helps authors diagnose a class of errors that JSON syntax validation alone cannot catch.
+
+## Configuration
+
+Configuration documents where JSON and CSV files are searched, where schemas are stored, and what diagnostic information is emitted. The current Nightly documentation identifies default origins of `Scripts, Plugins/Scripts, Cards, Plugins/Cards` for JSON and `Sheets, Plugins/Sheets` for CSV. It also documents verbose, additional, and summary logging options. This section is therefore central to understanding the file-loading pipeline.
+
+## JSON Inscrybing
+
+This is the practical authoring introduction. It explains how to prepare the filesystem, create JSON files, locate plugin paths, and begin constructing loader content. The current documentation explicitly walks authors through enabling visible file extensions and creating the appropriate JSON files. It therefore serves as the bridge between abstract API documentation and actually making a mod.
+
+## JSONLoaderV1 Support
+
+This section documents the legacy `.jldr` card system. It provides field tables and explanations for V1's card properties, artwork, abilities, evolution, tail, IceCube, and related structures. It is particularly useful for authors maintaining older mods or trying to understand the compatibility layer inside Nightly. The documentation also makes clear which V1 fields are limited to vanilla systems and which fields can represent modded abilities.
+
+## JSONLoaderV2 Support
+
+This section documents `.jldr2` and the much broader V2 content ecosystem. It covers cards, starter decks, and other V2-specific structures. Because V2 accumulated many features across many releases, this section is effectively the reference for the mature stable JSONLoader model. It is also one of the most important sources for migration because Nightly's compatibility layer is expected to understand V2 data.
+
+## JSONLoaderV3 Support
+
+The current Nightly documentation leaves the V3 support section empty. That absence is meaningful because it prevents the report from claiming a finished public V3 specification. The architecture contains a V3 support pathway, but the documentation does not establish a complete user-facing V3 contract. Therefore, authors should not infer a complete `.jldr3` specification merely from the existence of the section or class.
+
+## CSVLoader Support
+
+The current Nightly documentation similarly leaves the CSV support section incomplete. Nevertheless, the configuration system already exposes CSV loading origins, demonstrating that CSV is architecturally part of the project. This means CSV should be treated as a planned/current development subsystem rather than as a fully documented stable replacement for JSON. Exact CSV behavior should therefore be checked against the specific Nightly release and current Wiki.
+
+## Extension Properties System
+
+This section explains how additional properties can be carried alongside core JSONLoader content. It is especially important for interoperability with other modding libraries. The system allows external property names and values to travel through the loader without forcing the core loader to understand every extension's semantics.
+
+## Fields To Edit System
+
+This section documents selective mutation of existing content. It explains how an author specifies the exact fields that should be overwritten. This is central to safe overrides because it separates intentional mutation from accidental redefinition. It is also one of the key mechanisms that must be understood before attempting to make compatibility patches for other mods.
+
+## Maintainer Documentation
+
+Maintainer documentation concerns people working on JSONLoader itself. It covers architecture, implementation conventions, and other information that is less relevant to ordinary JSON authors. This documentation is particularly valuable for Nightly because the project is actively being refactored. A mod author can treat the public data format as the main interface, while a maintainer needs to understand how the underlying subsystems fit together.
+
+## JSON Object Tooltip Language
+
+This documentation concerns the structured metadata used to provide descriptions and other information about JSON properties. It is part of the bridge between source code and generated schemas. Understanding it is useful for maintainers who want generated schemas to remain readable and informative. It is also evidence that Nightly's schema system is intended to carry documentation, not merely primitive type information.
+
+## Logging
+
+Logging documentation explains how the loader communicates what it is doing and why something failed. This is important because a content loader operates across several stages where errors can occur. The current configuration distinguishes verbose logging, additional information, and summary information. These options allow authors to increase diagnostic detail without necessarily running maximum verbosity all the time.
+
+## Tools
+
+The Tools section provides supporting utilities for authors and maintainers. Tools are particularly valuable in a framework where schema generation, validation, and authoring can otherwise require repetitive manual work. The exact contents of this section can evolve as the Nightly project develops. It should therefore be treated as an auxiliary area rather than a fixed API contract.
+
+## Vanilla Card Names
+
+This is reference material for identifying existing game cards by their internal names. It is particularly useful when using `fieldsToEdit` because an override needs the correct target identity. It also helps authors avoid confusing displayed names with code-level names. That distinction is essential when modifying base-game objects.
+
+## Vanilla Enums
+
+This section provides reference information for values that correspond to vanilla game enums and enumerated systems. It is particularly useful for fields such as temples, tribes, traits, abilities, card complexity, and other values that are represented as strings in JSON but have constrained meanings. These references are valuable because a string that is syntactically valid may still be semantically invalid if it does not correspond to an accepted enum value.
+
+---
+
+# 61. Stable Wiki versus Nightly Wiki
+
+The stable and Nightly Wiki systems should not be treated as interchangeable documentation sets. The stable Wiki describes the mature JSONCardLoader V2 ecosystem, including features accumulated across the 2.x release sequence. The Nightly Wiki describes the generalized JSON/CSV architecture and compatibility layers. Nightly's documentation explicitly warns that older embedded documentation can become outdated and directs users to the Wiki systems for more current information.
+
+This distinction matters during troubleshooting. If a stable V2 example says one thing while a Nightly schema says another, the author needs to determine which loader generation they are actually running. Copying stable documentation into Nightly without checking the corresponding schema can produce subtle failures. The safest practice is to use the documentation associated with the exact loader generation and release being tested.
+
+---
+
+# 62. Installation structure
+
+A practical mod authoring layout can look like:
+
+```text
+BepInEx/
+└── plugins/
+    └── MyMod/
+        ├── MyMod.dll
+        ├── Scripts/
+        │   ├── Cards.jldr2
+        │   └── Decks_deck.jldr2
+        └── Art/
+            ├── Dragon.png
+            ├── Dragon_Alt.png
+            └── Dragon_Emission.png
+```
+
+The exact packaging structure can vary depending on the mod manager and package format, but the conceptual requirement is that the loader's configured origin paths eventually resolve to the files. The current Nightly documentation says the default JSON origins are relative to the mod-specific folder under the `plugins` directory.
+
+The directory structure should therefore be designed around discoverability rather than around arbitrary aesthetics. Keeping JSON under `Scripts` and artwork under an `Art` directory makes it easier to reason about paths and package contents. It also reduces the risk of accidentally placing production files in an excluded example location or outside the loader's configured search roots.
+
+---
+
+# 63. Setup example: a minimal card mod
+
+A beginner can think of a JSONLoader card mod as three cooperating pieces:
+
+```text
+1. loader environment
+2. JSON content
+3. artwork
+```
+
+For example:
+
+```text
+MyMod/
+├── MyMod.dll
+├── Scripts/
+│   └── Dragon.jldr2
+└── Art/
+    └── Dragon.png
+```
+
+A representative V2 card could look like:
+
+```json
+{
+    "name": "Dragon",
+    "modPrefix": "MyMod",
+    "displayedName": "Dragon",
+    "description": "A custom dragon.",
+    "baseAttack": 3,
+    "baseHealth": 4,
     "bloodCost": 2,
-    "abilities": ["Flying"],
-    "evolution": { "name": "Silverback", "turnsToEvolve": 1 },
-    "tail": { "name": "GorillaTail", "tailLostPortrait": "tailless.png" },
-    "iceCube": { "creatureWithin": "FrozenGorilla" },
-    "texture": "gorilla.png"
+    "texture": "Art/Dragon.png"
 }
 ```
 
-Custom abilities are separate objects (`customAbilities` with `name` + `GUID` pairs) rather than mixed into the main lists.
+This example deliberately uses only a small set of properties. The stable documentation states that the card name is required while other card fields can be optional/defaulted. The current Nightly documentation likewise identifies the core V2 card fields and their types. A beginner should therefore resist the temptation to copy a giant card object containing every possible field before understanding which properties are actually necessary.
 
-## `.jldr2` (V2) — flattened style
+---
+
+# 64. Setup example: editing a base-game card
+
+Base-game editing uses a different identity model. Instead of creating a new prefixed card, the JSON identifies the existing base-game object and specifies which properties should be overwritten. The current Nightly documentation explicitly describes `fieldsToEdit` as a mechanism for modifying a base-game or existing modded item.
+
+A conceptual example is:
 
 ```json
 {
-    "name": "Gorilla", "modPrefix": "MyMod",
-    "evolveIntoName": "Silverback", "evolveTurns": 1,
-    "tailName": "GorillaTail", "tailLostPortrait": "tailless.png",
-    "iceCubeName": "FrozenGorilla",
-    "abilities": ["Flying", "ATS.Deathburst"]
+    "fieldsToEdit": [
+        "displayedName",
+        "description"
+    ],
+    "name": "Stoat",
+    "displayedName": "Suspicious Stoat",
+    "description": "This stoat has seen things."
 }
 ```
 
-The full field reference from the [Nightly README](https://github.com/MADH95/JSONLoader/blob/Refactor-JSONLoader-3/JSONLoader3/README.md): identity (`fieldsToEdit`, `name`, `modPrefix`, `displayedName`, `description`), classification (`metaCategories`, `cardComplexity`, `temple`), stats (`baseAttack`, `baseHealth`, `hideAttackAndHealth`), costs (`bloodCost`, `bonesCost`, `energyCost`, `gemsCost`), characteristics (`specialStatIcon`, `tribes`, `traits`, `abilities`, `specialAbilities`, `appearanceBehaviour`), evolution (flattened, above), behavior (`flipPortraitForStrafe`, `onePerDeck`, `extensionProperties`), and textures — `texture`/`emissionTexture`/`altTexture`/`altEmissionTexture` at 114×94, `pixelTexture` at 41×28 (Act 2's pixel style), `titleGraphic` at 113×28 (the tentacle-card name cover), `decals` at 125×190. All textures accept a path or base64.
-
-Two conventions matter for compatibility: modded enums are referenced as `GUID.Name` (e.g. `ATS.Deathburst`), and card names as `[modPrefix]_[name]` — the prefix exists so two mods can both have a "Gorilla" without colliding. As of 0.1.2, `modPrefix` is no longer required: leave it out and the Nightly falls back to your plugin's own GUID as the prefix. Name-reference fields in the schemas can also now validate against base-game card names, so the linter can flag a card reference it doesn't recognize before the game ever sees it.
-
-## `.jldr3` and `.csv`
-
-Declared but not yet implemented — empty dispatch loops and csproj placeholder folders in the code, and two empty documentation sections in the README, waiting to be filled.
+The important point is that the edit list communicates intent. The author is not defining an entirely new Stoat object. The author is identifying an existing object and asking the loader to replace two specific properties. This is fundamentally different from creating `MyMod_Stoat` as a new card.
 
 ---
 
-# Part 6: Build, Release, and Versioning
+# 65. Compatibility: will a mod need updating?
 
-From [`JSONLoader3.csproj`](https://github.com/MADH95/JSONLoader/blob/Refactor-JSONLoader-3/JSONLoader3/JSONLoader3.csproj) and the changelogs:
+Compatibility depends on what the mod actually depends on. A JSON-only mod is primarily dependent on the loader's ability to interpret its file format. A C# mod that references JSONLoader classes directly is dependent on the loader's compiled assembly surface as well. Those dependencies can behave differently during a major refactor.
 
-- **Toolchain:** modern .NET SDK-style project targeting .NET Framework 4.7.2, Unity 2019.4.24 modules, with NuGet packages for `BepInEx.Core 5.4.21`, `API_dev-API 2.24.1` (InscryptionAPI — raised from 2.24.0 in 0.1.3 to enable starter-deck support), `Cecil.ANSI_Utils 2.0.0` (the color/logging library), and `BepInEx.AssemblyPublicizer` (a tool that unlocks the game's private internals for the mod to use).
-- **Thunderstore metadata lives in the project file itself:** package name `JSON_and_CSV_Loader_Nightly`, release mode `Prerelease`, dependency strings naming BepInExPack 5.4.2305, MonoMod Loader 1.0.0, API 2.24.1, the Cecil Libraries package, and the ANSI Mod. A `StripAllNuGetFromPublish` build step prunes everything but the mod's own DLL from output.
-- **Versions:** published Nightlies so far are 0.0.1 → 0.1.3. The milestones: 0.0.3 (schema loader, the linter, image scanning, working `.jldr` support — "the beginning of Nightly Releases"), 0.0.6 (`.jldr2` cards fully implemented), 0.1.0 (PlayerLoop startup phase, modded-enum fix), 0.1.1 (the old-loader shell), and 0.1.2 (September 13, 2026: `modPrefix` now optional with GUID fallback, card editing switched from the read-only `AllCardsCopy` list to the editable `BaseGameCards`/`NewCards` lists, schema name-validation against base-game card names, a couple of linter fixes, and the dormant starter-deck groundwork). Then 0.1.3 (September 15 UTC / September 14 EDT, 2026) delivered: **JLDR2 starter deck support** (the dormant trio switched on, with the InscryptionAPI dependency raised to 2.24.1 for it); the `FindFiles()` recursive-scan fallback from [commit `7e8e246`](https://github.com/MADH95/JSONLoader/commit/7e8e246e0189ac79265de96c7795b483713d3cbd); `ToLower()` properly applied to `AnyOf` schema types (so generated schemas stay valid even when an annotation's Type is written capitalized); four example `.jldr2` cards and one example starter deck (plus example artwork) added to the package; two new README documentation sections ("Fields To Edit" and "Extension Properties"); and the README's wiki links corrected to the Nightly wiki (Part 10.1). The 0.1.3 changelog also settles the old C# API's fate: it "cannot be implemented into the new design because it lacks the fields necessary," so "the old endpoints will not exist" — file loading is unaffected. The cadence is maintainer-availability-based but explicitly faster than the main API, "that way you can test features in advance."
-- **Where things go for users:** the Nightly is installed like any Inscryption mod — mod manager (Thunderstore Mod Manager, Gale, r2modman) or manually into `BepInEx/plugins`, with full instructions in the README covering Windows, Steam Deck, Mac/Linux, and Xbox Game Pass installs.
+For a JSON-only V1/V2 mod, Nightly's explicit V1 and V2 support is strong evidence that format compatibility is a design goal. The Nightly package documentation explicitly presents those support sections as part of the new framework. That does not mean every historical file is guaranteed to work forever, but it means an automatic rewrite should not be assumed simply because Nightly is internally different.
 
----
-
-# Part 7: Summary — The Answers in Brief
-
-**Question 1 (structure):** The Nightly is a clean, modular rewrite: a `JSONLoader3` core built from per-format "Cores" (definition/utilities/builder trios for `.jldr` and `.jldr2` today), shared "Peripheral" machinery (file discovery, schema generation, a hand-built linter, tooltip parsing, XML doc reading, image handling), a "Subperipheral" layer (PlayerLoop-timed startup, configuration), plus a preserved V1/V2 reference codebase and a decoy DLL that keeps the old stable loader from conflicting. Its defining architectural idea is that **one documented, annotated C# class per content type is the single source of truth** — schemas, validation, and documentation are all generated from it.
-
-**Question 2 (friendly comparison):** V1 (2021) proved cards-from-text-files work, but only cards, in rigid folders, with unhelpful failures. V2 (2021 onward) made it the standard — nearly every content type, the Configil sigil system, hot-reload, and unified mod references — but validation stayed a manual website step, and the codebase grew into one giant project now frozen at bug-fix-only. The Nightly (2026) is the rebuild: fewer features *today* (cards and starter decks so far), but automatic per-file validation with field-level error messages, auto-generated documentation, smarter per-mod file discovery, color-coded multi-level logging, and a proper settings file — with `.jldr3`, the CSV loader, and the V2 feature surface all planned to arrive on this new foundation.
-
-**Questions 3–16 (the follow-up round):** class names are decoded in Part 8, every function in every main class is documented in Part 9, the file-loading journey end-to-end is in Part 9.1, the wiki is mapped and deep-dived in Part 10, the new logo is read in Part 11, and the compatibility/editor/duplicates questions get practical answers in Part 12.
+For a C# integration, the situation is different. If a DLL references an old JSONLoader class, namespace, method signature, or assembly, the refactor can break that dependency even if the same `.jldr2` file still loads correctly. The safe assumption is therefore that data compatibility is more likely than binary compatibility during a major architectural refactor.
 
 ---
 
-# Part 8: The Names, Decoded — What the Class Names Mean
+# 66. Will older mods remain compatible?
 
-*One honest caveat first: nothing in the source, changelogs, or README explicitly records why each name was chosen — so what follows is what the names signal, read against what the classes actually do. Where a name has an obvious plain-English or borrowed-from-elsewhere meaning, that's noted; nothing here is claimed as recorded maintainer intent.*
+There are at least three separate compatibility questions.
 
-## 8.1 The three vocabulary layers
+```text
+Format compatibility
+    Can Nightly read the old JSON?
 
-The Nightly's folder namespaces form a deliberate geography, and the metaphor is consistent:
+Runtime compatibility
+    Can the resulting data be registered through the current API?
 
-- **`Cores`** — the engines. One folder per *file format generation*: `JSONLoaderV1Support`, `JSONLoaderV2Support`, plus placeholders for `JSONLoaderV3Support` and `CSVLoaderV1Support`. The word "core" says this is the heart of the operation — strip everything else away and these are what make cards exist. The "Support" suffix is the key semantic: these folders don't *contain* a version of JSONLoader, they *support* (load files written for) that generation of it. The Nightly is one program that speaks several file formats' languages.
-- **`Peripheral`** — the word is borrowed from computing/biology: peripherals are the organs attached *around* a core that the core needs to function. Everything here (`FILE_Loader`, `JSON_SCHEMA`, `JSON_LINT`, `ImageHandling`, `Tooltip_Parser`, `XML_Parser`) is machinery **shared by all Cores** — a card, a future deck, a future encounter all get found, schema-checked, linted, and illustrated by the same equipment. Name a Core and the Peripherals serve it.
-- **`Subperipheral`** — one step further out: `JSONLoader_Configuration` (and the startup-phase class). These are the settings and timing that shape how everything else behaves — present, load-bearing, but never touching content directly.
+Binary compatibility
+    Can the old DLL still call the new assembly?
+```
 
-So the architecture literally spells out its own shape: **Subperipheral configures, Peripherals serve, Cores create.**
+The first question is explicitly addressed by V1/V2 support. The second depends on the current Inscryption API and the conversion implementation. The third is a completely separate matter because a compiled DLL expects particular types and method signatures.
 
-## 8.2 The three-part pattern inside every Core
-
-Every Core contains the same trio of subfolders, and the names divide responsibility the way a factory floor does:
-
-- **`Schemas`** — the blueprint. A plain C# class whose fields and `[Tooltip]` annotations define what a valid file looks like. "Schema" is the standard JSON-Schema-community word for "the description of a data shape."
-- **`Objects`** — the materials. The in-memory shape your file becomes after parsing (`CardObject`, and — live since 0.1.3 — `DeckObject`). An "object" in the programmer's sense: a bundle of values with a name.
-- **`Utilities`** — the workshop. The machinery that converts file → object → game content (`CardUtils`, `DeckUtils`). "Utils"/"Utilities" is the conventional name for a grab-bag of worker functions.
-
-The pattern is a pipeline spelled as folders: **Schema defines it, Utilities process it, Objects carry it.**
-
-## 8.3 Class-by-class
-
-| Name | What it means / why it reads that way |
-|---|---|
-| `JSONLoader3` | The third generation of JSONLoader — and also literally the project/assembly name. The entry class carries the product's own name because it *is* the product. |
-| `AddJSONLoaderStartupPhase` | Verb-first: its one job is to *add* a startup phase to Unity's player loop. Classes named after their single action. |
-| `DefineConfiguration` | Verb-first again: *defines* the plugin's configuration entries at boot. |
-| `FindFiles` / `LoadFiles` | Plain-English verb phrases — the mailroom (find) and dispatcher (load). Each name promises exactly one job, and each class keeps that promise. |
-| `WriteSchema` / `LoadSchema` | Producer and consumer, named by direction: one *writes* the schema file to disk, the other *loads* it back. |
-| `LintingTools` | "Lint" is a famous term from C-language tooling: lint picks the small fluff off fabric, and a linter picks small errors off code before they become big ones. This class is the project's hand-built linter — the changelog announces it proudly as "A FULL FLEDGED JSON LINTER." |
-| `TooltipDisector` | The `[Tooltip("…")]` strings on schema fields get cut apart — *dissected* — into individual tokens (REQUIRED, MinimumLength, Pattern…). The spelling in code is "Disector," which reads as "dissector" minus an s; its own doc comment says it "handles Tooltip Dissection." |
-| `ReadDocumentationFile` | Literal: reads the compiler-generated XML documentation file (`JSONLoader3.xml`) that ships beside the DLL, so doc comments become schema descriptions. |
-| `ScanImages` | Literal: scans the disk (or decodes base64) for images and turns them into game sprites. |
-| `CardObject`, `DeckObject` | "An object representing a card/deck" — the in-memory data shape between parsing and game registration. |
-| `CardUtils`, `DeckUtils` | The worker classes that shepherd cards/decks through write-schema → lint → parse → convert. |
-| `JSONLoaderOld` | The retired V1/V2 codebase, kept in the solution for reference. "Old" as in: preserved, not deleted, but no longer the future. |
-| `JSONLoaderOld-ShellProject` | "Shell" in the decoy sense — an empty husk bearing the old plugin's identity (same GUID, same DLL filename) with none of its behavior. BepInEx refuses to load two plugins with one GUID, so the shell crowds out the real V2 loader. |
-| `JSONLoaderAPI` (legacy) | The public C# surface other mods called in V2 — AddCard, ParseCard, ConfigilAction. "API" = the contract other programs code against. |
-| `.jldr` / `.jldr2` / `.jldr3` | The file extensions *are* the naming system: **J**SON**L**oa**D**e**R**, suffixed with the generation that understands it. A file's extension literally tells you which Core will handle it. |
-| `Chaosyr.MADH95.Inscryption.JSON.CSVLoader` | The plugin GUID: current maintainer (Chaosyr), original author (MADH95), game, and function — JSON *and CSV* loading, announcing the CSV future in the identifier itself. |
+The Nightly 0.0.4 compatibility option is evidence that preserving older JSONLoader mod behavior was an explicit development concern. It should not be interpreted as a guarantee that every old DLL or every undocumented edge case remains compatible. Compatibility layers can preserve file semantics while still being unable to preserve assumptions about unrelated assemblies, missing dependencies, load order, or game behavior.
 
 ---
 
-# Part 9: Files and Functions In Depth
+# 67. How to keep a mod compatible
 
-## 9.1 The full journey of one file
+The strongest compatibility strategy is to use documented file formats and avoid undocumented implementation details. New content should have unique internal identities, usually achieved through a consistent `modPrefix`. Existing content should be modified through explicit `fieldsToEdit` rather than by relying on duplicate definitions. Artwork should preferably use explicit paths rather than depending on ambiguous filename searches.
 
-Follow one card — `MyMod/Scripts/Gorilla.jldr2` — from game launch to playable card. Every step below is a function you can find in the reference tables in 9.2.
-
-1. **Boot.** BepInEx scans `BepInEx/plugins`, finds the Nightly's DLL, and calls its `Awake()`. `Awake()` does almost nothing: it stores the logger, hands `JSONLoaderStartupPhase()` to `AddJSONLoaderStartupPhase.Install()` as a callback, and logs that the phase is armed — no config read, no content touched. `Install()` splices a new phase into Unity's player loop, right after `Initialization`.
-2. **The pause.** The inserted phase fires at a moment that is *intended*, per the changelog, to fall after all plugins' `Awake()` work — including mods that register sigils, tribes, and abilities with InscryptionAPI — and before any `Start()` methods run. When it fires, `ExecuteStartupPhase()` checks its one-shot guard, confirms a callback is assigned (a clear error if not), and invokes `JSONLoaderStartupPhase()` inside a try/catch. That's the entire point of the PlayerLoop trick: by the time JSONLoader reads your files, every custom ability your card references should already exist.
-3. **The sweep.** `FindFiles.FindFilesToLoad()` walks *up* from its own DLL to find the `BepInEx` folder, then walks *down* into `plugins`. Each subfolder = one mod. For your mod it checks the configured paths (`Scripts`, `Plugins/Scripts`, `Cards`, `Plugins/Cards` by default) — your `Scripts` folder matches, so every file inside is collected recursively. *(Since 0.1.3: if none of the configured folders exist in a mod's folder, the finder falls back to scanning that mod's whole folder tree.)* Every file passes through `HandleJSONFile()`: extension checked case-insensitively, `_example` files skipped, and the survivor dropped into `LoadFiles.JLDR2Files` — tagged `(plugin, file)` so every later error message and artwork lookup knows it's *yours*.
-4. **Dispatch.** `LoadFiles.LoadFoundFiles()` runs: first it loads the XML documentation file (`ReadDocumentationFile.FetchDocFile`), then hands the `.jldr` list to the V1 core's `CardUtils.HandleCards()` and the `.jldr2` list to the V2 core's `CardUtils.HandleCards()` — except `.jldr2` files whose names end in `_deck`, which since 0.1.3 are routed to `DeckUtils.HandleDecks()` right after the cards. (The `.jldr3` and CSV loops remain empty placeholders.)
-5. **Schema writing.** Your card's `HandleCards()` call begins with `WriteSchema.WriteJSONSchema<Card>("JSONLoaderV2")`: reflection walks the `Schemas/Card` class, `TooltipDisector` dissects each field's `[Tooltip]` into rules, `ReadDocumentationFile` contributes the doc-comment descriptions, and a JSON Schema (draft-04) is written to `BepInEx/plugins/<loader folder>/Schemas/JSONLoaderV2/JSONLoaderV2_Card_Schema.json`. The schema is regenerated from the current annotated schema classes on every load, so it's much less likely to drift out of sync with the code than a hand-maintained static file — though it still only reflects the annotations, tooltips, and doc comments as they're actually written.
-6. **Schema loading.** `LoadSchema.FindAndLoadSchema<Card>()` reads that file straight back in, line by line — the linter's rulebook.
-7. **Linting.** For each file, `LintingTools.LintAgainstSchema<Card>()`: reads your JSON, flags trailing commas, dissects it into `(depth, name, value)` triples (`DisectedJSON`), checks every field exists in the schema (with a camelCase suggestion if you mis-cased it), ticks off every REQUIRED field, and validates each value's type, pattern, length, enum membership, and uniqueness (`ValidateString/Integer/Boolean/Object/Array`). A schema or property validation failure produces a specific error, a suggestion, and the exact file path — and the file is skipped, not half-loaded (the shown trailing-comma check logs the issue before continuing; it's the validation failures that definitely skip the file). *(The linter even tells you where the schema lives and recommends a JSON editor — see Part 12.)*
-8. **Parsing.** Clean files go to `CardUtils.Parse()`, which walks the validated triples and fills local variables field by field — `name`, `modPrefix`, stats, abilities — with defaults applied where the schema allows.
-9. **Building.** The values become a `CardObject`; `ConvertCardObjectToCardInfo()` runs. With `fieldsToEdit` empty it's create mode: `CardManager.New(modPrefix, ...)` registers a brand-new card under your prefix, with V2 reference fields applied by the V2 builder — `evolveIntoName` is looked up by name. With `fieldsToEdit` set it's edit mode: the existing card is found in `CardManager.BaseGameCards` (falling back to `NewCards`) and only the listed fields are overwritten.
-10. **Art.** Every texture field goes through `ScanImages.ParseImage()`: base64 strings are decoded; bare filenames trigger a recursive hunt through your mod's folder; relative paths are resolved against it. A missing image yields a blank 114×94 sprite plus an error — never a crash.
-11. **Registry.** The finished `CardInfo` is added to InscryptionAPI's card manager (so the game can draw it) *and* to `CardUtils.allJLDR2CardsPublic` — the read-only collection other mods can query for "every card JSONLoader made."
-
-## 9.2 Function reference
-
-Signatures below are simplified for readability (generics shown as `<T>`); behavior summaries come from reading the source.
-
-### `JSONLoader3` — [source](https://github.com/MADH95/JSONLoader/blob/Refactor-JSONLoader-3/JSONLoader3/JSONLoader3.cs)
-
-| Function / member | What it does |
-|---|---|
-| `Awake()` | BepInEx's entry point. Stores the logger, assigns the startup callback, installs the phase. Deliberately lazy — no config, no content; real work waits for the PlayerLoop. |
-| `JSONLoaderStartupPhase()` | The callback the player loop runs at the chosen moment — the whole pipeline in one method: `DefineConfiguration.DefineConfigs` (settings), `FindFiles.FindFilesToLoad()` (discovery), `LoadFiles.LoadFoundFiles()` (loading), then a by-name log line for every card each core created. |
-| `FormatLogger(level, source, message)` | The project's single logging door. Routes by level to the right color and BepInEx log level. Levels and their looks: **Error** (double-underlined bright red), **Warning** (underlined bright yellow), **Information** (bold, pale gold #230), **Debug** (dulled gray #248, only when verbose is on), **ExtendedInformation** (italic gold #228), **SummaryInformation** (framed pink #219). Every message is prefixed with its *source class*, so a log line tells you both what happened and which organ said it. |
-| `LogToBepInExFile(level, source, message)` | The sink under `FormatLogger` — writes into BepInEx's own LogOutput.log with matching severity. |
-
-### `AddJSONLoaderStartupPhase` — [source](https://github.com/MADH95/JSONLoader/blob/Refactor-JSONLoader-3/JSONLoader3/Subperipheral/JSONLoaderStartupPhase/Startup.cs)
-
-| Function / member | What it does |
-|---|---|
-| `Install()` | Grabs the current player loop (`PlayerLoop.GetCurrentPlayerLoop()`), builds a new phase whose callback is `ExecuteStartupPhase`, splices it after the `Initialization` phase, writes the loop back. If something's missing it logs a clear error instead of failing silently. |
-| `ExecuteStartupPhase()` | The phase's body: flips the one-shot `hasPhaseExecuted` guard, checks that a callback is assigned (clear error if not), then invokes `OnStartupPhaseExecuted` inside a try/catch so an exception produces a logged error rather than a broken boot. It doesn't load anything itself — the callback it fires does. |
-| `InsertAfter(subsystem, target, toInsert)` | Recursive helper: walks a `PlayerLoopSystem` tree looking for the subsystem named `Initialization`, inserts the new entry after it, and rebuilds the tree upward. |
-| `OnStartupPhaseExecuted` (property) | The `Action` property that `Awake()` assigns `JSONLoaderStartupPhase` to — the indirection that lets the plugin class own the pipeline while this class owns the timing. |
-| `hasPhaseExecuted` (field) | The one-shot boolean. |
-
-### `DefineConfiguration` — [source](https://github.com/MADH95/JSONLoader/blob/Refactor-JSONLoader-3/JSONLoader3/Subperipheral/JSONLoader_Configuration/DefineConfiguration.cs)
-
-| Function / member | What it does |
-|---|---|
-| `DefineConfigs(config)` | Binds seven `ConfigEntry`s to `Chaosyr.MADH95.Inscryption.JSON.CSVLoader.cfg`: `JSONLoadingPaths` (default `Scripts, Plugins/Scripts, Cards, Plugins/Cards`), `CSVLoadingPaths` (`Sheets, Plugins/Sheets`), `SchemaSavePath` (`/Schemas`), `ShowVerboseLogging`, `ShowAdditionalInformation`, `ShowSummary`, `toggleRecursiveOnPlugin`. Every other class reads these statics live. |
-
-### `FindFiles` — [source](https://github.com/MADH95/JSONLoader/blob/Refactor-JSONLoader-3/JSONLoader3/Peripheral/FILE_Loader/FindFiles.cs)
-
-| Function | What it does |
-|---|---|
-| `FindFilesToLoad()` | The sweep (Part 9.1 step 3): find BepInEx, iterate mod folders, check configured paths per mod, and — since 0.1.3 — recursively scan the mod's whole folder if no configured path exists. Also emits the friendly "missing plugins folder" and "not sure how this is even running" errors. |
-| `HandleJSONFile(file, plugin)` | Filter + sorter: extension must be `.jldr`/`.jldr2`/`.jldr3` (case-insensitive), `_example` files are skipped, and the file lands in the matching `LoadFiles` list tagged with its mod folder. |
-| `HandleCSVFile(file, plugin)` | Same for `.csv` files (with its own `_example` skip). |
-| `FindElementInPath(fullPath, toFind)` | Walks *up* a path one folder at a time until it hits the named folder (`BepInEx`); returns that prefix or `null`. How the plugin finds its bearings from anywhere in the plugins tree. |
-
-### `LoadFiles` — [source](https://github.com/MADH95/JSONLoader/blob/Refactor-JSONLoader-3/JSONLoader3/Peripheral/FILE_Loader/LoadFiles.cs)
-
-| Member | What it does |
-|---|---|
-| `JLDRFiles` / `JLDR2Files` / `JLDR3Files` / `CSVFiles` | Four `(plugin, file)` lists — the mail slots. The file finder fills them; nothing else touches the disk. |
-| `LoadFoundFiles()` | First loads the XML docs (`ReadDocumentationFile.FetchDocFile`), then for each non-empty list hands it to the matching Core's `CardUtils.HandleCards()` — and since 0.1.3, `.jldr2` files whose names end in `_deck` are routed to `DeckUtils.StarterDecksToLoad` and handled by `DeckUtils.HandleDecks()` right after the cards. The JLDR3 and CSV loops remain empty placeholders, exactly as documented. |
-
-### `CardUtils` (V1 and V2 cores are parallel) — [V2 source](https://github.com/MADH95/JSONLoader/blob/Refactor-JSONLoader-3/JSONLoader3/Cores/JSONLoaderV2Support/Utilities/CardUtils.cs)
-
-| Function / member | What it does |
-|---|---|
-| `CardsToLoad` (list) | This core's incoming queue, filled by `LoadFiles`. |
-| `allJLDR2Cards` / `allJLDR2CardsPublic` | Every successfully created card, internal and as a read-only public collection — the queryable "what did JSONLoader make" list. |
-| `HandleCards()` | The conveyor belt: writes the schema, loads it, then for each file lints (`LintAgainstSchema`) and on success calls `Parse()`. |
-| `Parse(JSONCard, file, pluginName)` | Walks the validated `(depth, name, value)` triples in a `switch`-style cascade over field names, filling locals with defaults where absent, then constructs a `CardObject` and calls `ConvertCardObjectToCardInfo()`. |
-
-### `CardObject` (one per core) — [V2 source](https://github.com/MADH95/JSONLoader/blob/Refactor-JSONLoader-3/JSONLoader3/Cores/JSONLoaderV2Support/Objects/CardObject.cs), [V1 source](https://github.com/MADH95/JSONLoader/blob/Refactor-JSONLoader-3/JSONLoader3/Cores/JSONLoaderV1Support/Objects/CardObject.cs)
-
-| Function | What it does |
-|---|---|
-| `CardObject(...)` constructor | Bundles every parsed field into one object, remembering `file` and `pluginName` for error and artwork messages. V2 stores the card's name as `modPrefix + "_" + name`; V1 has no `modPrefix` and always prefixes with the loader's own `PluginGuid`. |
-| `ConvertCardObjectToCardInfo()` (V2) | The builder, two modes. **Edit** (`fieldsToEdit` non-empty): looks up `name` with `modPrefix + "_"` stripped in `CardManager.BaseGameCards`, falling back to `NewCards`, then applies only the listed fields via surgical `if (fieldsToEdit.Contains(...))` blocks — stats, costs, tribes, traits, abilities, portraits, `evolveIntoName`, even `extensionProperties`. **Create**: `CardManager.New(modPrefix, name, displayedName, baseAttack, baseHealth, description)`, resets every list to empty, refills them from the parsed strings, and attaches portraits via `ScanImages`. |
-| `ConvertCardObjectToCardInfo()` (V1) | Same two modes, but keyed to the loader's `PluginGuid`: edits strip `PluginGuid + "_"`, creation calls `CardManager.New(JSONLoader3.PluginGuid, ...)`, and the nested `EvolveData`/`TailData`/`IceCubeData` blocks resolve into `SetEvolve`/`SetTail`/`SetIceCube` calls with GUID-prefix rewriting. |
-| `GetEnumValue<T>(value)` (V2, private) | Small generic parser that turns a validated string into the right game enum (`Tribe`, `Ability`, `SpecialStatIcon`…) — so a misspelled value fails loudly right at the card, not silently downstream. |
-| `AbilityData` / `SpecialAbilityData` / `EvolveData` / `TailData` / `IceCubeData` (V1 only) | Nested data classes for V1's nested ability/evolution/tail/ice-cube blocks. V2's flatter `.jldr2` model replaces them with plain fields (`abilities`, `evolveIntoName`, `tailName`, `iceCubeName`). |
-
-### `DeckUtils` and `DeckObject` (V2 core, starter decks — live since 0.1.3) — [DeckUtils source](https://github.com/MADH95/JSONLoader/blob/Refactor-JSONLoader-3/JSONLoader3/Cores/JSONLoaderV2Support/Utilities/DeckUtils.cs), [DeckObject source](https://github.com/MADH95/JSONLoader/blob/Refactor-JSONLoader-3/JSONLoader3/Cores/JSONLoaderV2Support/Objects/DeckObject.cs)
-
-| Function / member | What it does |
-|---|---|
-| `StarterDecksToLoad` (list) | The deck queue — every `_deck`-suffixed `.jldr2` file `LoadFiles` found, tagged `(pluginName, file)`. |
-| `allJLDR2Decks` / `allJLDR2DecksPublic` | Every successfully created deck, internal and as a read-only public collection — the deck counterpart of the cards' queryable "what did JSONLoader make" list. |
-| `HandleDecks()` | The cards' conveyor belt, copied for decks: writes the `Deck` schema, loads it, and for each queued file lints (`LintAgainstSchema`) and on success calls `Parse()`; a failed lint skips that file with `continue`, exactly like cards. |
-| `Parse(JSONStarterDeck, file, pluginName)` | Walks the validated triples, pulls each deck out of the top-level `decks` array, and fills the seven deck fields (`fieldsToEdit`, `name`, `modPrefix`, `title`, `cards`, `iconTexture`, `unlockLevel`) with defaults where absent. An empty `modPrefix` falls back to the loader's own GUID — the same convention cards adopted in 0.1.2. Each deck becomes a `DeckDataObject`, all collected into one `DeckObject`. |
-| `DeckDataObject` constructor | Same pattern as `CardObject`: bundles the fields, remembering `file` and `pluginName`, and stores the deck's name as `modPrefix + "_" + name`. |
-| `ConvertDeckDataObjectToStarterDeckInfo()` | The builder, with the same two modes as cards. **Edit** (`fieldsToEdit` non-empty): finds the deck in `StarterDeckManager.AllDeckInfos` by name (prefix stripped), then applies only the listed fields — `title`, `cards` (each name resolved through `CardManager.AllCardsCopy`), `iconTexture` (via `ScanImages.ParseImage`), and `unlockLevel`. **Create**: `StarterDeckManager.New(modPrefix, name, title, texture, cards, unlockLevel)` — the InscryptionAPI 2.24.1 call the 0.1.2 scaffold was waiting for. (One observation as of this review: the create path reads `.texture` off the `ScanImages.ParseImage` result without the null check the edit path uses, so a deck whose `iconTexture` can't be resolved looks like it would fail right there — keep deck icons valid.) |
-| `ConvertDeckObjectToStarterDeckInfo()` | Runs the per-deck conversion across the whole file and collects the resulting `StarterDeckInfo` list. |
-
-### `WriteSchema` — [source](https://github.com/MADH95/JSONLoader/blob/Refactor-JSONLoader-3/JSONLoader3/Peripheral/JSON_SCHEMA/WriteSchema.cs)
-
-| Function | What it does |
-|---|---|
-| `WriteJSONSchema<T>(loaderName)` | The orchestrator: reflect over `T`'s fields, then emit a draft-04 JSON Schema with `additionalProperties: false` — `"$schema"` header, required list, per-property rules, doc-comment descriptions. |
-| `CreateSchemaDirectors(loaderName)` | Makes sure the schema output folder exists (create-directories pun). |
-| `CreateAndOpenSchema<T>(loaderName)` / `CloseWriterAndFile(writer)` | Open and close the schema file handle, named `{LoaderName}_{ClassName}_Schema.json`. |
-| `GetToolTips(fields)` | Pulls each field's `[Tooltip]` apart into a token list (via `TooltipDisector`). |
-| `GetRequired(fieldTooltipList)` | Marks fields whose tokens include `REQUIRED`. |
-| `GetWritable(fieldTooltipList)` | Drops fields marked `EXCLUDED` from the schema. |
-| `HandleString` / `HandleInt` / `HandleBoolean` / `HandleStringArray` / `HandleObjectArray` / `HandleObject` | One emitter per field type: writes that property's schema block — type, `MinimumLength`/`Pattern`/`Enums` for strings, `Minimum`/`Maximum` for ints, `Default`, `Items`/`ItemType`/`UniqueItems` for arrays, `AdditionalProperties` for objects — plus the doc-comment `description`. |
-| `HandleAnyOf(anyOf, indent)` | Emits the `AnyOf` block — the multi-rule "either/or" validator sets described in the tooltip mini-language. |
-| `RecursiveWrite(class, indent)` | Recursion for nested objects: writes a sub-object's schema inline, so `EvolveData` etc. get fully described sub-schemas. |
-
-### `TooltipDisector` — [source](https://github.com/MADH95/JSONLoader/blob/Refactor-JSONLoader-3/JSONLoader3/Peripheral/Tooltip_Parser/TooltipDisector.cs)
-
-| Function | What it does |
-|---|---|
-| `GetTooltipProperties(field)` | Dissects a field's `[Tooltip]` string into a list of tokens. The subtle part: it splits on `|` **only at paren-depth zero**, so a `Pattern(a|b)` regex containing pipes survives intact. Returns an empty list if the field has no tooltip. One implementation quirk: the outer loop iterates the split segments, but the inner character scan re-reads the *full* tooltip string on each pass — so with multi-rule tooltips the same tokens can come back more than once. Most downstream checks appear to care about a token's presence rather than its count, but repeated tokens remain an implementation quirk. |
-
-*Its documented token vocabulary:* `REQUIRED`, `EXCLUDED`, `MinimumLength(n)`, `Pattern(regex)`, `Items(bool)`, `ItemType(type)`, `Enums(a > b > c)`, `UniqueItems(bool)`, `Default(value)`, `Minimum(n)`, `Maximum(n)`, `AdditionalProperties(bool)`, and `AnyOf([Title: …; Description: …; Type: …; Enums: … > …])` — a mini-language inside the annotation, with `|`, `;`, `,`, `:`, and `>` each playing a delimiter role at a different level.
-
-### `LoadSchema` — [source](https://github.com/MADH95/JSONLoader/blob/Refactor-JSONLoader-3/JSONLoader3/Peripheral/JSON_SCHEMA/LoadSchema.cs)
-
-| Function / member | What it does |
-|---|---|
-| `SchemaFolder` (field) | The schema directory: the DLL's own folder plus your configured `SchemaSavePath`. |
-| `GetFullSchemaPath<T>(loaderName)` | Computes `Schemas/{LoaderName}/{LoaderName}_{ClassName}_Schema.json`. |
-| `FindAndLoadSchema<T>(loaderName)` | Streams that file into a `List<string>`, one entry per line — the format the linter's dissectors expect. |
-
-### `LintingTools` — [source](https://github.com/MADH95/JSONLoader/blob/Refactor-JSONLoader-3/JSONLoader3/Peripheral/JSON_LINT/LintingTools.cs) (the project's largest file)
-
-*Entry point and orchestration:*
-
-| Function | What it does |
-|---|---|
-| `LintAgainstSchema<T>(file, schema, loaderName)` | The whole validation pass: loads the JSON, flags trailing commas, dissects file and schema into property triples, walks each top-level property — suggesting camelCase if you mis-cased a name, rejecting unknown properties (or warning, if `AdditionalProperties` allows) with the schema's path and a JSON-editor recommendation — ticks off REQUIRED fields, and delegates each value to the matching validator. Returns `(validatedTriples, bool)`. |
-
-*Parsing helpers:*
-
-| Function | What it does |
-|---|---|
-| `LoadInJSONItem(file)` | Reads a JSON file into raw lines. |
-| `DisectedJSON(lines)` | Turns raw lines into `(depth, propertyName, propertyValue)` triples — the project's universal intermediate form ("dissected," spelled with one s, like its sibling Disector). |
-| `GetObjectProperties(jsonObject)` (+ overload with `propertyToFind`, `file`) | Dissects a nested `{...}` block, optionally locating one property inside it. |
-| `GetArrayItems(jsonArray, propertyName, file)` (+ a simpler overload) | Dissects a `[...]` block into its items, for `fieldsToEdit`, `abilities`, `decals`, etc. |
-
-*Schema navigation:*
-
-| Function | What it does |
-|---|---|
-| `GetTraversalPath(schemaProps, prop, depth)` | Computes the schema-relative "path" of a property — how the linter knows where `evolveIntoName` lives inside the schema tree. |
-| `GetJSONSchemaProperty(path, schema)` | Fetches the schema lines for one property's path. |
-| `GetRequiredFromSchema(schema)` | Extracts the `required` array from the schema. |
-| `AllowExtraFieldsCheck(schema)` | Reads whether `additionalProperties` permits surprise fields. |
-| `DigThroughArrayFindRelevant(jsonArray)` / `DigThroughSchemaFindRelevant(propertyToFind, schema)` | Search helpers that dig into nested schema/array text to find the block that governs a value. |
-| `GetAnyOfSchemas(schema)` | Splits an `AnyOf` block into its alternative validator sets. |
-
-*Validators (each returns bool, logs a specific fix-it message on failure):*
-
-| Function | What it checks |
-|---|---|
-| `ValidatePropertyAgainstSchema(name, value, propertySchema, file, schemaFile)` | Dispatcher: hands the value to the right typed validator by schema type. |
-| `ValidateString(...)` | Type is a string; `MinimumLength`, `Pattern` (regex), `Enums` membership, `Default`. |
-| `ValidateInteger(...)` | Parseable integer; `Minimum`/`Maximum` bounds. |
-| `ValidateBoolean(...)` | True/false literal. |
-| `ValidateObject(...)` | It's a well-formed object; recurse for `AdditionalProperties` handling. |
-| `ValidateArray(...)` | Well-formed array; `ItemType` per item, `UniqueItems` (with the "all Array Items must be Unique" error — one of the Nightly's duplicate guards), enum membership per item. |
-| `ValidateAnyOf(...)` | The value passes *at least one* of the alternative validator sets — among other uses, this is what accepts either a base-game card name or a `GUID.Name` reference. |
-
-### `ReadDocumentationFile` — [source](https://github.com/MADH95/JSONLoader/blob/Refactor-JSONLoader-3/JSONLoader3/Peripheral/XML_Parser/ReadDocumentationFile.cs)
-
-| Function | What it does |
-|---|---|
-| `FetchDocFile()` | Loads `JSONLoader3.xml` (the compiler-generated doc file beside the DLL) into `DocFileXML`, line by line. |
-| `GetInfo<T>(itemName)` / `GetInfo(itemName, class)` | Computes the `(Namespace, ClassName, ItemName)` coordinates a field's doc entry is filed under. |
-| `FetchItemSummary(tup)` | Finds the `F:Namespace.Class.Field` entry in the XML and returns the lines between `<summary>` and `</summary>`. |
-| `GetJSONSummary(tup)` | `FetchItemSummary` flattened to one trimmed line — the text that goes into schema `description`s. |
-| `EscapeJSON(value)` | Escapes `\` and `"` so doc text can live safely inside a JSON string. |
-
-### `ScanImages` — [source](https://github.com/MADH95/JSONLoader/blob/Refactor-JSONLoader-3/JSONLoader3/Peripheral/ImageHandling/ScanImages.cs)
-
-| Function | What it does |
-|---|---|
-| `ParseImage(plugin, imagePath)` | The router: base64 prefixes (`data:image/png;base64,` or `base64:`) → decode; no `/` → recursive filename hunt; otherwise → relative path resolution. |
-| `GetTextureFromString(path)` | Decodes either base64 flavor into a `Texture2D` (point-filtered, so pixel art stays crisp), with try/catch that logs the full exception; falls back to the API's own texture loader. |
-| `GetTextureFromBase64(texture)` | Wraps the above into a `Sprite`. |
-| `GetTextureFromPluginAndPath(plugin, filePath)` | Resolves a relative path against your mod folder (then `plugins/` under it); on failure logs both attempted paths and returns a **blank 114×94 sprite** rather than crashing. |
-| `GetSpriteFromFileName(fileName, pluginPath)` | The recursive hunt: walks your mod's whole folder tree for a `.png` with that exact name. Also returns the blank sprite on failure. |
-| `LoadCustomPNG` / `LoadCustomTexture(fileName, imagePath)` | File bytes → `Texture2D` (credited in-source to community member "dark dragoon"). |
-| `GetCustomImage(fileName, imagePath)` | Texture → named `Sprite`. |
-
-*(Note the design: every failure path in `ScanImages` degrades to a blank sprite plus an error log. A missing image costs you art, never your card.)*
+Schemas should be used during development because they provide a machine-readable description of the expected document structure. C# integrations should isolate JSONLoader-specific code behind an adapter so that a loader refactor does not require changes throughout the gameplay system. Mods intended to support both stable and Nightly should be tested against both rather than assuming that a single successful run establishes compatibility with both architectures.
 
 ---
 
-# Part 10: The Wiki — Layout and Topic-by-Topic Coverage
+# 68. A compatibility architecture for serious mods
 
-## 10.1 Where it lives and how it updates
+A serious C# mod can isolate loader-specific dependencies like this:
 
-The Nightly has its **own wiki** — restructured in September 2026 and separate from the older V2-era pages. It's surfaced in two places that mirror each other: the [Thunderstore wiki on the Nightly package page](https://thunderstore.io/c/inscryption/p/MADH95Mods/JSON_and_CSV_Loader_Nightly/wiki/5766-home) (its landing page is wiki page 5766, "Home") and the [GitHub wiki](https://github.com/Chaosyr/JSONCardLoaderWiki/wiki) of the [Chaosyr/JSONCardLoaderWiki](https://github.com/Chaosyr/JSONCardLoaderWiki) repository — the same repo the main JSONLoader repo pulls in as a git submodule. The home page calls it "the OFFICIAL Repository for the JSON and CSV Loader Nightly Wiki" and ties it explicitly to the [`Refactor-JSONLoader-3` branch](https://github.com/MADH95/JSONLoader/tree/Refactor-JSONLoader-3) — this is the Nightly's documentation, not the V2 line's.
+```text
+Your mod
+   |
+   +--------------------+
+   |                    |
+Gameplay code       Loader adapter
+                        |
+                  JSONLoader API
+                        |
+                Stable / Nightly
+```
 
-The version-support sections use a shared pointer — *"the below sections serve to document the support of each Version of JSONLoader, for more detail or to expand the detail between Updates refer to the JSONLoader Wiki"* — with ***notes for contributing to the wiki outlined on the respective Home Pages***. The corrected links, supplied by the maintainer, point to the two Nightly surfaces used throughout this Part — and as of 0.1.3 the README itself now uses them (one of that release's changelog lines: "Updated the Wiki links in the README to the correct Wiki for Nightly"). The wiki's own index pages still carried the older V2 links at the time of this review.
+The gameplay system then communicates with the adapter rather than directly depending on every loader implementation detail. If Nightly changes a class name or moves a method, the adapter can be updated without forcing the rest of the mod to change. This pattern is especially useful for projects that intend to support multiple loader generations.
 
-Contributing, per the Home page: go to the repo's `Nightly` branch, clone it locally (Git or GitHub Desktop), add or update the documentation, commit with a descriptive title and description, and send a pull request — *"I'll update both whenever I approve anything!"* — so both surfaces update together.
-
-An orientation note: the **older wiki still exists in parallel**. The repo's `main` branch keeps the V2-era `WikiPages/` (the two Installation pages, Resources, Old Resources, the Talking Cards Guide, and the original Vanilla Card Names / Vanilla Enums), surfaced on the V2 [JSONCardLoader package's Thunderstore wiki](https://thunderstore.io/c/inscryption/p/MADH95Mods/JSONCardLoader/wiki) — and some of the Nightly wiki's own field tables still cross-link to it (enum references pointing at the V2 package's `5396-vanilla-enums` page, for example). The two wikis coexist while the Nightly one catches up.
-
-## 10.2 The map
-
-| Page | What it's for |
-|---|---|
-| **Home** | The wiki's front door: what it is, folder meanings (`WikiPages` vs `WikiAssets`), formatting standards, the contribution workflow, and navigation. |
-| **Installation** | Full setup from scratch on every platform, plus installing the Nightly package itself. |
-| **Tools** | The JSON-Editor workflow — with an official pre-loaded editor link (see Part 12). |
-| **API Documentation** (index) | The hub for "what each version supports," with a child page per content area (below). |
-| ↳ JSON Inscrybing | Environment basics for writing JSONLoader files — the shared prerequisites for every version. |
-| ↳ Artwork Form Support | The three accepted image forms for texture fields. |
-| ↳ JSONLoaderV1 Support | V1's complete field reference. |
-| ↳ JSONLoaderV2 Support | V2's complete field reference. |
-| ↳ JSONLoaderV3 Support | *Placeholder — no page yet* (matching the empty `.jldr3` code path). |
-| ↳ CSVLoader Support | *Placeholder — no page yet* (matching the empty CSV loop). |
-| ↳ Configuration | The seven config settings, in user terms. |
-| **Maintainer Documentation** (index) | The hub for internal/maintenance info. |
-| ↳ JSON Object Tooltip Language | The spec for the `[Tooltip]` rule mini-language (Part 4.7's subject, official version). |
-| ↳ Logging | `FormatLogger` and the ANSI color system underneath it. |
-| **Vanilla Card Names** | ~300-row table: in-code card name → in-game name. |
-| **Vanilla Enums** | Every valid enum value for card fields, by category. |
-
-The two "placeholder" rows are themselves documentation: the wiki's table of contents promises V3 and CSVLoader pages the same way the code promises those loaders — they're on the roadmap, not shipped yet.
-
-A note on one page deliberately absent from this report's map and sources: the maintainer has since added a wiki page titled *"Non‐Humans Document, Geared for AI, written by AI"* — a copy of this very report, placed on the wiki so AI assistants can read the project's structure from an authoritative surface. This report does not use that page as a source, for an obvious reason: citing a copy of this document would be circular. Everything here traces to the primary sources listed at the end.
-
-## 10.3 Topic deep dives
-
-**Home.** The wiki's front door and its self-description: "the OFFICIAL Repository for the JSON and CSV Loader Nightly Wiki," tied to the `Refactor-JSONLoader-3` branch. It defines the folder conventions (`WikiPages` for Markdown pages, `WikiAssets` for images referenced by raw GitHub URL), the formatting-standards plea, the five-step contribution workflow (clone the repo's `Nightly` branch, edit, commit descriptively, PR), and the maintainer's promise: "I'll update both whenever I approve anything!"
-
-**Installation.** A complete cold-start guide in five scenarios. *Mod manager*: Thunderstore Mod Manager, Gale, or r2modman (each with its support Discord linked), one-click BepInEx, run the game. *Manual (Windows)*: BepInEx (with an explicit "do not extract into the game folder" warning and the standard `C:\Program Files (x86)\Steam\steamapps\common\Inscryption` path), MonoMod Loader into `BepInEx/patchers`, InscryptionAPI into `plugins` and `monomod`, then a worked example — complete with an ASCII folder diagram — of how a mod zip's `BepInEx/` root vs `plugins/` contents map onto your install. *Xbox Game Pass*: the same sequence adapted to `C:\XboxGames\Inscryption\Content`, plus the XboxSilencio package for Game Pass-specific frictions like HueyFS errors. *Steam Deck*: r2modman in Desktop Mode, copying the profile's BepInEx folder in, forcing Proton compatibility, and the `WINEDLLOVERRIDES="winhttp.dll=n,b" %command%` launch parameter. *Mac/Linux*: BepInEx's official docs, then the manual steps. Then the Nightly package itself: **RID-specific builds from GitHub Releases** — Win-x86 for Steam, Win-x64 for Game Pass, plus Linux ARM/Musl variants, OSX ARM64/x64, and Win-ARM64 — imported into r2modman or Gale as a local mod (with per-manager click-paths and screenshots) or unpacked manually into `plugins/MadH95-JSON_and_CSV_Loader_Nightly`. The page also carries the coexistence warning: if you run V2's `MadH95-JSONCardLoader` alongside the Nightly for `.jldr2` mods, disable "JLDR Conversion" in `MADH.inscryption.JSONLoader.cfg` — otherwise the two loaders "will register the card Twice to the Game." (This appears to be pre-shell guidance — the same page still references version `0.0.6` — and for 0.1.1+ nightlies the source-verified shell (Part 4) should supersede it by preventing V2 from loading at all. The config advice remains the fallback for pre-0.1.1 installs.)
-
-**Tools.** The shortest page with the biggest payoff: a [JSON-Editor](https://json-editor.github.io/json-editor/) link with a schema **pre-loaded in the URL**, plus the official step-by-step — open the `Schemas` folder next to the DLL, `CTRL+A`/`CTRL+C` the `LOADER_Type_Schema.json` you need, paste it into JSON-Editor's Schema box, press *Update Schema*, and edit your card as a form. The tips section explains the editor's quirks (checkboxes enable a property, `+ Item` adds array entries, the carets minimize sections) and notes that every property shows its description — and that the Inscryption Modding Discord is the place to ask when a description isn't enough. This is the official version of the workflow in Part 12.
-
-**JSON Inscrybing.** The shared on-ramp for every version — deliberately non-technical. It starts with the tools you need ("a Keyboard, Mouse, Monitor, File Explorer, and a Text Editor"), then walks through: making Windows File Explorer show file extensions (step-by-step through the View → Options → "Hide extensions for known file types" setting); grabbing your `BepInEx/plugins` path from each mod manager or a manual install; picking an editor (Visual Studio Code recommended for its built-in JSON/CSV handling, [JSON Editor Online](https://jsoneditoronline.org/) as the no-install alternative); a Windows 11 `.reg` script that adds `.jldr`, `.jldr2`, `.jldr3`, `.json`, `.csv`, and `.md` entries to the right-click *New* menu; and finally creating the mod folder structure (`plugins/YourMod/Scripts/`) and starting a file from `{}`. It even links a "Learn JSON in 10 Minutes" video — this wiki genuinely assumes nothing.
-
-**Artwork Form Support.** The official spec for texture fields: three accepted forms. *Plugins-folder scanning* — a bare filename, hunted for recursively (simplest; the wiki suggests it for mods you aren't releasing). *Relative paths* — `folder/` to descend, `../` to climb, plain `name.png` for the file. *Base64* — accepted with either the `base64:` prefix ("how it's allowed in JSONLoader2's setup") or the `data:image/png;base64,` form, which "MUST MATCH THIS FORMAT" exactly. The page gives the full validation regex (the same one the linter enforces) so you can test your own values at [regexr.com](https://regexr.com/), plus a long worked base64 example that decodes to the Archivist — with the honest footnote that a *colored* image comes out all-black under JSONLoader, "an unintended quirk."
-
-**JSONLoaderV1 Support.** The V1 field reference, opened with the version's honest self-assessment: cards only, limited modded-library support, "a Maintenance Version, outside of Bug Fixes it will NOT be updated." The core is a large card-field table (Key / Description / Type) covering everything from `name` ("please append on a Prefix unique to your mod") to `temple` (with the act-to-temple mapping explained in plain language) — followed by dedicated tables for V1's nested objects: `AbilityData`, `SpecialAbilityData`, `EvolveData`, `TailData`, and `IceCubeData`; across the page, 43 backticked field rows are documented in total. Enum-typed fields link onward to the Vanilla Enums page.
-
-**JSONLoaderV2 Support.** The same treatment for V2: "several types of data" and solid modded-library support, also in maintenance mode. A 37-row field table documents the flattened `.jldr2` model — and reading it side-by-side with the V1 page shows the V1→V2 structural shift in one glance: V1's nested `EvolveData`/`TailData`/`IceCubeData` objects become V2's plain `evolveIntoName`/`tailName`/`iceCubeName` fields (exactly the difference documented in the builders in Part 9.2).
-
-**Configuration.** The seven config settings from `Chaosyr.MADH95.Inscryption.JSON.CSVLoader.cfg` explained in user terms — the two loading-path CSVs (with the defaults chosen "to make mods work without the User needing to configure this"), the schema save path (relative to the DLL), the three logging toggles, and **Recursively Scan At Plugin Level**, the compatibility mode that makes the file finder scan from the plugin root instead of the configured paths — a manual precursor to the automatic recursive fallback that shipped in 0.1.3 (Part 4.4).
-
-**JSON Object Tooltip Language.** The maintainer-facing spec for the `[Tooltip]` mini-language — the official twin of what Part 4.7 found by reading the code. It documents the two hard-coded values (`REQUIRED`, `EXCLUDED`), the eleven variables in `Name(definition)` form (each with its type, where it applies, and what it mandates), multi-variable tooltips joined by `|`, and `AnyOf`'s nested sub-syntax — `[...]` sets split by `;`, fields split by `,`, field-from-value split by `:`, and enum values split by `>` — with a fully worked `AnyOf` example (base-game vs. modded Meta Category). It closes with the rule that matters for contributors: a genuinely new rule needs handling coded into *both* the schema writer and the linter.
-
-**Logging.** The shortest deep-dive: `JSONLoader3.FormatLogger()` is the API's "fancier color coded logging that BepInEx does not have," built on `Cecil.ANSI_Utils` from the Cecil Libraries Organization, with ANSI Mod from Stoat Games enabling it for Windows users — the maintainer's own libraries doing the coloring (Part 4.1's table is the field guide).
-
-**Vanilla Card Names.** One big reference table, roughly 270 rows: every vanilla card's in-code name (`AboveCurve`, `Angler_Fish_Bad`, `Elk`…) mapped to its in-game display name, with the special `!`-prefixed system cards (`!BOUNTYHUNTER_BASE`, `!BUILDACARD_BASE`…) grouped at the top. This is the page you open when filling in `evolveIntoName`, `tailName`, `iceCubeName`, or `fieldsToEdit` targets — those fields want the *code* name, not the name on the card. Notably, the Nightly's 0.1.2 schemas now validate name references against this same base-game list automatically — the wiki page, alive in the linter.
-
-**Vanilla Enums.** The valid-values encyclopedia for every enum-typed card field, and the Nightly version has grown beyond its V2 ancestor: the familiar categories (Meta Categories, Sigil Power Level, Complexity, Temple, GemType, SpecialStatIcon, Tribe, Trait, SpecialTriggeredAbility, the big Abilities table, Appearance Behaviour, Regions, Languages, Mask Types) plus new sections the older wiki never had — AscensionChallenge, CardChoicesType, CursorType, DiskCardWeapon, Emotion, and more. This is the page the Nightly's `Enums(...)` tooltip tokens were born from — the same lists now validate your files at load time.
-
-## 10.4 The older wiki, briefly
-
-The V2-era wiki (the repo's `main`-branch `WikiPages/`, surfaced on the [JSONCardLoader package's Thunderstore wiki](https://thunderstore.io/c/inscryption/p/MADH95Mods/JSONCardLoader/wiki)) still hosts pages the Nightly wiki hasn't absorbed: **Resources** (the tinyurl starter-template directory — Cards `.jldr2`, Encounters `_encounter.jldr2`, Gramophone `_gram`, Languages `_language`, Masks `_mask`, Regions `_region`, Sigils `_sigil`, Starter Decks `_deck`, Talking Cards `_talk`, Tribes `_tribe`, plus extension mods like Animated Portraits, Boss Cards, Boss Dialogue, and Card Packs); **Old Resources** (the archived ~2023 generator set, kept because old tutorials still point at it); the **Talking Cards Guide by kbmackenzie** (the community classic for `_talk.jldr2` files — `faceSprite`, `eyeSprites`, `mouthSprites`, `emotions`, `dialogueEvents`); and the two scenario-based **Installation** pages. If a field table on the Nightly wiki links to a `5396-` page, it's crossing over to this older wiki — the two coexist while the new one catches up.
+The adapter can also provide a place for compatibility checks. It can determine which loader is present, choose the appropriate integration path, and normalize differences in returned data. This turns a potentially scattered compatibility problem into a localized engineering problem. It does not make binary compatibility automatic, but it makes compatibility work much easier to maintain.
 
 ---
 
-# Part 11: The New Logo — What Changed and What It Signals
+# 69. Nightly's relationship to CSV
 
-The source file lives in the repo as `JSONLoaderNightlyLogo.ase` — an Aseprite project, so the icon stays editable in layered, pixel-art form. Comparing the published Thunderstore icons of [V2](https://thunderstore.io/c/inscryption/p/MADH95Mods/JSONCardLoader/) and the [Nightly](https://thunderstore.io/c/inscryption/p/MADH95Mods/JSON_and_CSV_Loader_Nightly):
+CSV support is part of the project's architectural scope rather than an unrelated side utility. The package is explicitly named `JSON_and_CSV_Loader_Nightly`, and its description says it is a preview of what is coming to JSONLoader and CSVLoader. The configuration system already exposes separate JSON and CSV loading origin settings.
 
-**The V2 icon:** a sky-blue square; a cream ribbon banner across the top reading **KAYCEE'S MOD** in the game's pixel font; below it, plain white rounded text: **{JSON} Parser**.
-
-**The Nightly icon:** the same structural template — square, top ribbon, centered text — but re-drawn: a deep purple field; a parchment-toned ribbon reading **NIGHTLY EDITION** in a bold maroon serif with hard black drop shadows; below, in bright cyan with the same chunky drop-shadowed serif, three lines: **{ JSON } AND, CSV, LOADER**.
-
-No changelog or README states the design intent, so take this as a reading of the design rather than an official explanation — but the changes say a lot:
-
-- **"Parser" → "AND, CSV, LOADER."** The old name undersold the product: a *parser* reads; a *loader* reads, validates, and delivers content into the game. The new text is the plugin's full registered purpose — JSON *and* CSV loading — matching both the Thunderstore package name (`JSON_and_CSV_Loader_Nightly`) and the GUID (`...JSON.CSVLoader`). The logo announces the CSV future that the placeholder loops in the code are waiting for.
-- **"KAYCEE'S MOD" → "NIGHTLY EDITION."** The old banner borrowed the expansion's branding (Kaycee's Mod is where most card modding happens). The new banner brands the *release channel itself* — the icon literally tells you which line you're installing, which matters when two packages by the same team coexist on Thunderstore.
-- **Same skeleton, new skin.** Keeping the square/ribbon/centered-text layout while overhauling the palette (flat blue-and-white → purple, cyan, maroon, parchment) and type (flat sans → the game's heavy drop-shadowed serif look) signals continuity: a new generation of the same product, not a different one. It's a visual echo of the repo's own structure — the Nightly is a rewrite, but it's still recognizably JSONLoader.
-
-In short: the logo does in one glance what this report does in long form — same product family, new generation, broader mission, prerelease branding.
+The architecture therefore appears intended to support multiple serialized input forms feeding common loader infrastructure. JSON is naturally hierarchical and handles nested objects well, while CSV is naturally tabular and can be convenient for spreadsheet-oriented workflows. A generalized loader framework can provide shared discovery, logging, configuration, and possibly schema mechanisms while allowing the input formats to remain different. The current documentation does not establish complete CSV feature parity, however, so CSV should remain a development feature rather than being presented as a finished replacement for JSON.
 
 ---
 
-# Part 12: New-User FAQ — Compatibility, Editors, and Duplicates
+# 70. Why Nightly has schema infrastructure
 
-## What does "Nightly" entail?
+A loader containing dozens or hundreds of object types cannot realistically maintain all of its code, documentation, schema, and editor definitions independently without significant duplication. Every duplicated definition creates another opportunity for the documentation to become stale. If a C# property changes but the schema is not updated, the authoring tools can begin teaching users an incorrect format.
 
-"Nightly" here means a **published prerelease channel**, not a literal every-night build. It's a separate Thunderstore package ([JSON and CSV Loader Nightly](https://thunderstore.io/c/inscryption/p/MADH95Mods/JSON_and_CSV_Loader_Nightly)) from the same team as the stable V2 loader, versioned as 3.0.0-Nightly-*x.y.z* — previews of the eventual JSONLoader 3.0. The changelog's own words: releases come "that way you can test features in advance," at a cadence faster than the main API. Entailed by that: you get the new architecture early (generated schemas, built-in linting, per-mod file discovery, leveled colored logging), you accept a smaller feature set (cards and starter decks, so far), you report the bugs, and — practically — you can't run it alongside V2, because since 0.1.1 the Nightly ships a shell DLL that blocks the old loader from loading at all.
+Nightly's approach attempts to reduce that duplication:
 
-## What does the Nightly offer that the current JSONLoader doesn't?
+```text
+C# definitions
+     |
+     +---- schema
+     +---- documentation
+     +---- validation
+     +---- editor support
+```
 
-The full comparison is Part 2; the headline differences:
+The source definition becomes the basis from which several other artifacts can be derived. This does not eliminate every maintenance problem, because the generated schema still needs to represent semantics accurately. It does, however, reduce the number of independent places where basic type information must be maintained.
 
-- **Validation moved inside the game.** V2's workflow was "paste your file into [jsonschemavalidator.net](https://www.jsonschemavalidator.net) before launching." The Nightly lints every file at load, against a schema generated from the live code that load, with field-level errors, fix suggestions, and file paths.
-- **Schemas generated, not maintained.** V2 shipped static schema files you hoped were current. The Nightly regenerates its schemas from the current annotated schema classes every boot into its `Schemas` folder — far less likely to drift out of sync than hand-maintained files (they still reflect the annotations and doc comments as written), and you can use them in editors (below).
-- **Per-mod file discovery with attribution.** V2 read files from anywhere in the plugins folder; the Nightly scans each mod's own folders, tags every file with its owning mod, and (in the 0.1.2/0.1.3 line) falls back to recursive scans so unusual layouts still work.
-- **Correct load timing.** The PlayerLoop phase is designed (per the changelog) to load content after other mods' `Awake()` work has registered its abilities — fewer "my card references a sigil that didn't exist yet" failures.
-- **Friendlier conventions.** `modPrefix` now optional (GUID fallback, 0.1.2); card editing that actually sticks (`BaseGameCards`, 0.1.2); base-game name validation in schemas (0.1.2).
-- **Six-level color-coded logging** with a source class on every line.
+---
 
-And what V2 still offers that the Nightly doesn't (yet): everything beyond cards — sigils, decks, encounters, tribes, talking cards, items, languages, Configils, hot-reload, export. Honest rule of thumb: **content mods with V2-only features stay on V2; card mods get a better workshop on the Nightly.**
+# 71. Why `TooltipDisector` matters
 
-## How does it differ from the current JSONLoader?
+A tooltip parser might initially seem like a minor convenience feature. Its deeper significance is that documentation can become part of the generated tooling pipeline. If a field definition contains structured metadata describing what the field does, the schema can potentially carry that description to the author. The authoring interface can then display useful information without requiring the user to constantly consult source code.
 
-The package linked in the question — [JSONCardLoader on Thunderstore](https://thunderstore.io/c/inscryption/p/MADH95Mods/JSONCardLoader/) — is titled "JSON Loader V2" on its page: it's the stable 2.7.0 line, maintained by Chaosyr since V2.7.0, in maintenance mode (bug fixes only). So "the current JSONLoader" = V2 stable, and the full V1/V2/Nightly comparison is Parts 1–2 of this report. The one-paragraph version: same mission (make Inscryption content from text files), same file formats (`.jldr`, `.jldr2`), completely different machinery underneath — a modular rewrite with generated schemas and built-in validation instead of one grown-together project with manual validation.
+The resulting pipeline is:
+
+```text
+developer metadata
+        ↓
+TooltipDisector / XML_Parser
+        ↓
+schema metadata
+        ↓
+JSON Editor / documentation
+```
+
+This is important because it means the loader's schema can be both machine-readable and human-readable. A schema that says only `"type": "integer"` is useful for validation but not necessarily useful for understanding why the field exists. A schema accompanied by a description can become part of the project's documentation ecosystem.
+
+---
+
+# 72. The new logo
+
+The available research does not identify a technical specification assigning compatibility or API semantics to the new logo. There is therefore no evidence that the logo itself guarantees V3 support, a particular API version, or compatibility with a particular class of mods. It should instead be interpreted as branding associated with the new development line. This is consistent with the package's explicit presentation of itself as the Nightly JSON/CSV loader and its connection to the JSONLoader 3 refactor branch.
+
+The distinction matters because visual branding can change independently of implementation. A logo can communicate that a project is entering a new phase without defining a serialization contract. Technical compatibility should therefore always be established through version numbers, schemas, source, documentation, and release notes rather than visual identity.
+
+---
+
+# 73. What Nightly offers that stable does not
+
+Nightly offers a more explicitly generalized architecture around file discovery, schema generation and loading, linting, image scanning, configuration, logging, metadata processing, and format-specific support. Some individual capabilities existed in stable JSONLoader, so the novelty lies partly in how they are organized. The Nightly documentation explicitly separates V1 and V2 support from the general API documentation and provides configuration that applies to JSON and CSV loading.
+
+Stable V2, meanwhile, contains a large amount of mature functionality that Nightly's incomplete V3 documentation does not establish as fully reproduced. A stable V2 feature such as an encounter system can be highly mature even while Nightly has a more elegant architecture for representing future formats. The correct comparison is therefore architectural rather than a simple count of features.
+
+---
+
+# 74. What a new mod author should actually choose
+
+For a released mod whose primary objective is established compatibility, stable JSONLoader remains important because it is the mature V2 implementation. For an author specifically interested in JSONLoader 3, future architecture, or helping test the new loader, Nightly is the relevant development environment. A practical strategy for a serious mod is to develop against the stable system if that is the required release target and then test the same content under Nightly.
+
+A useful workflow is:
+
+```text
+Develop
+   ↓
+stable target
+   ↓
+test under Nightly
+   ↓
+identify differences
+   ↓
+isolate compatibility changes
+   ↓
+test again
+```
+
+This is especially useful when a mod contains both JSON content and C# integration. The JSON files can test format compatibility while the adapter layer can reveal binary/API compatibility problems.
+
+---
+
+# 75. Duplicate strategy for mod authors
+
+The safest naming strategy for new content is:
+
+```text
+<ModPrefix>_<CardName>
+```
+
+For example:
+
+```text
+DragonMod_Dragon
+DragonMod_ForestDragon
+DragonMod_AncientDragon
+```
+
+The purpose is not to make the player see the prefix. The purpose is to create an internal identity that is unlikely to collide with another mod. The player-facing `displayedName` can still simply be `"Dragon"`.
+
+This distinction becomes especially important when multiple mods contribute similarly named cards. The internal identity acts like a namespace, while the display name acts like a label. Treating those as the same thing makes collisions much more likely.
+
+---
+
+# 76. Why `modPrefix` is more than a naming convention
+
+Imagine two independent mods:
+
+```text
+Mod A:
+Trinity
+
+Mod B:
+Trinity
+```
+
+If both produce the same internal identity, the loader and game have a collision problem. Now consider:
+
+```text
+Mod A:
+Myth_Trinity
+
+Mod B:
+Matrix_Trinity
+```
+
+The player can still see:
+
+```text
+Trinity
+```
+
+for both cards, but the underlying identities are different. This demonstrates the fundamental distinction between:
+
+```text
+internal identity
+    ≠
+displayed name
+```
+
+`modPrefix` is therefore a namespace mechanism as much as it is a naming convention. It lets authors create human-readable content without sacrificing collision resistance.
+
+---
+
+# 77. Stable V2 special filename conventions
+
+V2 uses filename suffixes to identify certain content systems. Examples include:
+
+```text
+*_sigil.jldr2
+*_talk.jldr2
+*_deck.jldr2
+*_tribe.jldr2
+*_tribes.jldr2
+*_encounter.jldr2
+```
+
+The exact accepted naming conventions should be checked against the target stable version, but the architectural point is consistent. The extension `.jldr2` establishes the V2 generation, while the filename convention can help determine which V2 subsystem should interpret the document.
+
+This is why a simplified statement such as "the extension tells JSONLoader what the file is" is incomplete. The extension tells the loader which format generation is involved, but the content-specific suffix and root object determine which object model is appropriate. This distinction becomes increasingly important as V2 supports more than cards.
+
+---
+
+# 78. JSONLoader's evolution as an architectural story
+
+The history can be summarized as:
+
+```text
+V1
+|
+| card-focused
+| nested card data
+| early API
+v
+V2
+|
+| API 2.x rewrite
+| modPrefix
+| more content types
+| starter decks
+| tribes
+| encounters
+| Configils
+| talking cards
+| regions
+| items
+| localization
+| advanced serialization
+v
+Nightly
+|
+| generalized infrastructure
+| schema system
+| linter
+| file abstraction
+| image abstraction
+| compatibility layers
+| V3 architecture
+| CSV architecture
+v
+future JSONLoader
+```
+
+V1 demonstrates the original problem: make cards easier to define through JSON. V2 demonstrates what happens when authors want the same convenience for increasingly diverse systems. Nightly addresses the resulting architectural pressure by separating common infrastructure from format-specific implementations.
+
+This is why Nightly should not be judged solely by how many new JSON fields it adds. The deeper question is whether it makes the loader easier to extend without repeatedly duplicating the same filesystem, schema, validation, logging, and asset-handling code. That is the architectural objective behind the refactor.
+
+---
+
+# 79. What the report cannot claim
+
+This report cannot truthfully claim that the currently indexed Nightly release has complete V3 feature parity with stable V2. The current package documentation itself leaves V3 and CSV support sections empty while describing Nightly as a preview. It also cannot truthfully claim that every internal method found in an early Nightly source snapshot remains identical in the current package.
+
+It cannot truthfully claim that the maintainer officially named `Cores`, `Peripheral`, and `Subperipheral` according to one specific architectural philosophy because no explicit maintainer explanation establishing that etymology was located. It cannot claim that the new logo guarantees a particular compatibility mode because no technical documentation assigns that meaning to the branding. It also cannot claim that duplicate identities always resolve through last-write-wins behavior without a documented contract establishing such a rule.
+
+These limitations are important rather than embarrassing. A technical report is stronger when it distinguishes documented fact from source observation and architectural interpretation. Nightly's development status makes this distinction especially necessary.
+
+---
+
+# 80. Complete practical workflow for a new mod author
+
+A new author should begin by deciding which loader generation is actually required. That decision determines the file extension, schema, documentation set, and compatibility assumptions. The author should then create a clean mod directory under the appropriate plugin environment and place JSON under a configured origin such as `Scripts`. The current Nightly defaults are designed so that a mod can use these standard locations without requiring the player to edit configuration.
+
+Next, create the smallest possible valid JSON document. Obtain the corresponding schema and validate the document before adding complexity. If desired, use JSON Editor to generate the initial structure, but still validate the resulting file against the actual loader. Add artwork after the structural JSON works, because this separates JSON/schema errors from asset-resolution errors.
+
+Once the minimal object loads, add gameplay properties incrementally. Test references to other cards and abilities separately. Then test overrides and interactions with other mods. Finally, test the package under any other loader generation that the mod claims to support. This incremental workflow makes failures local and therefore much easier to diagnose.
+
+---
+
+# 81. Recommended debugging sequence
+
+When a card or other object fails to load, the author should work through the pipeline rather than immediately assuming the Inscryption API is broken. The first question is whether the loader found the file. If it did not, no amount of JSON editing will fix the problem. The next questions concern classification, syntax, schema structure, dependencies, assets, conversion, and finally runtime behavior.
+
+A practical sequence is:
+
+```text
+1. Did the loader find the file?
+2. Did it classify the file correctly?
+3. Is the JSON syntactically valid?
+4. Does the schema accept it?
+5. Are required fields present?
+6. Are field types correct?
+7. Are enum strings correct?
+8. Are referenced cards/abilities valid?
+9. Are images found?
+10. Did object conversion succeed?
+11. Did the API accept the object?
+12. Does the game behave correctly?
+```
+
+This sequence mirrors the architecture. It also prevents a common debugging mistake in which a runtime failure is blamed on JSON syntax even though the JSON passed validation and the actual problem was a missing image or nonexistent ability. Each stage has its own class of failure, so each stage should be investigated separately.
+
+---
+
+# 82. What the logs are for
+
+Nightly's logging configuration is designed to provide different amounts of diagnostic information. Normal logging answers the broad question of what happened. Additional information provides more context around common errors. Verbose logging exposes more internal debugging information and is therefore useful when the normal output does not reveal enough.
+
+The current Nightly configuration exposes settings for verbose logging, additional information, and summary information. The documentation explains that verbose mode outputs debug information to the console and log file, while additional information provides more context around common errors. Summary information can include descriptions of properties during schema validation.
+
+A practical strategy is:
+
+```text
+normal logging
+      ↓
+problem occurs
+      ↓
+additional information
+      ↓
+still unclear
+      ↓
+verbose logging
+```
+
+This avoids permanently flooding the log with development-level detail while still giving authors a clear escalation path when debugging.
+
+---
+
+# 83. The difference between JSONLoader and Inscryption API
+
+A common beginner misunderstanding is that JSONLoader is the entire Inscryption modding API. It is not. The underlying API provides the runtime modding primitives, while JSONLoader provides a declarative way of describing content that is ultimately converted into those primitives.
+
+The relationship is better represented as:
+
+```text
+Inscryption
+    ↑
+Inscryption API
+    ↑
+JSONLoader
+    ↑
+your JSON
+```
+
+The direction matters conceptually. JSONLoader depends on the game's modding infrastructure rather than replacing it. This is why JSONLoader releases can be tied to API versions and why a major underlying API change can require changes to conversion code even when the JSON authoring model appears similar.
+
+---
+
+# 84. Why V2 broke compatibility
+
+V2 was not simply a patch to V1. It was a rewrite associated with Inscryption API 2.0 and introduced `.jldr2`. The stable documentation and historical release information identify this as a backward-compatibility break by default, accompanied by mechanisms intended to help older JLDR content transition. This is important because it establishes precedent for the idea that a major JSONLoader generation can preserve some old formats through compatibility code while still changing its underlying implementation.
+
+That precedent helps explain Nightly. Nightly does not need to preserve the V1/V2 implementation internally in order to preserve the ability to interpret V1/V2 files. A compatibility layer can translate old data into a newer internal representation. This is one of the major reasons a refactor can be undertaken without requiring every existing JSON document to be rewritten immediately.
+
+---
+
+# 85. Why Nightly's V1/V2 support is important
+
+If Nightly had simply removed the old loaders and replaced them with V3, every existing JSON mod would have been forced into an immediate migration. Instead, the architecture is closer to:
+
+```text
+new framework
+    |
+    +--> old V1 parser
+    +--> old V2 parser
+    +--> new V3 pathway
+    +--> CSV pathway
+```
+
+This architecture permits gradual migration. Existing content can continue to use its established serialization generation while the shared infrastructure evolves underneath it. New content can eventually use V3 when that format is sufficiently documented and implemented.
+
+This is also valuable for maintainers because it separates compatibility work from future-format development. A V1 bug can be handled in the V1 support layer without requiring the entire V3 system to understand V1's historical object model. The same principle applies to V2.
+
+---
+
+# 86. The role of compatibility mode
+
+The explicit compatibility option documented in the early Nightly release history demonstrates that preserving older JSONLoader behavior was a deliberate concern. The current Nightly documentation also maintains V1 and V2 support sections. This provides a stronger basis for saying "Nightly is designed with compatibility in mind" than simply observing that an old file happens to load.
+
+Compatibility mode nevertheless has limits. It can preserve file conventions and help the new framework understand older documents, but it cannot guarantee that every external dependency behaves exactly as it did under an older environment. A missing image, removed ability, incompatible game API, old binary dependency, or conflicting mod can still cause failure. Compatibility should therefore be treated as a layer in the loading pipeline rather than as a promise that an old mod will behave identically in every environment.
+
+---
+
+# 87. Nightly and older `.jldr` files
+
+The conceptual path for an old V1 file is:
+
+```text
+Old .jldr
+    |
+    v
+Nightly V1 compatibility layer
+    |
+    v
+Nightly internal representation
+    |
+    v
+current API
+```
+
+The important point is that the old document does not need to become the new internal representation. The compatibility layer can interpret the historical syntax and translate its meaning into the newer infrastructure. This is a common architectural strategy for maintaining compatibility during a refactor.
+
+It also explains why V1 source structures can remain relevant even when V3 eventually becomes the primary format. The V1 implementation becomes a translator between an old public format and the new internal architecture. That role is different from making V1 the central design of the new system.
+
+---
+
+# 88. Nightly and older `.jldr2` files
+
+The same conceptual model applies to V2:
+
+```text
+Old .jldr2
+    |
+    v
+Nightly V2 support
+    |
+    v
+Nightly infrastructure
+    |
+    v
+Inscryption API
+```
+
+This arrangement lets Nightly reuse common systems without requiring V2 documents to be rewritten merely because the internals changed. It also makes it possible for maintainers to isolate V2-specific quirks inside the V2 support layer.
+
+For mod authors, the practical consequence is that a V2 JSON file should be tested before being rewritten. If it already works under the target Nightly version, unnecessary migration introduces risk without providing a benefit. Migration should be driven by an actual need for V3 features or by documented compatibility requirements.
+
+---
+
+# 89. Why exact schema matters more than copied examples
+
+A copied example can become stale, especially in a development branch. A schema generated or supplied for the target loader version is more directly connected to the structural contract that the validator expects. Examples remain valuable because they teach authors how the system is intended to look, but the schema provides stronger evidence about field names, types, nesting, and required properties.
+
+This is especially important when dealing with a development branch. An example copied from an older Wiki snapshot may use a property name that has since changed. A schema generated by the exact loader build provides a much better basis for determining whether the current implementation accepts that property. The best practice is therefore:
+
+```text
+Example
+    → learn the concept
+
+Schema
+    → verify the structure
+
+Runtime loader
+    → verify actual behavior
+```
+
+---
+
+# 90. How to read a schema as a mod author
+
+A JSON Schema generally answers several important questions. It tells you what properties exist, what types those properties have, which properties are required, what arrays contain, what nested objects contain, and sometimes what values are allowed. This means that learning basic JSON Schema terminology is a useful companion skill for JSONLoader modding.
+
+For example:
+
+```json
+{
+    "type": "integer"
+}
+```
+
+means that the property is expected to be an integer.
+
+```json
+{
+    "type": "string"
+}
+```
+
+means it is expected to be a string.
+
+And:
+
+```json
+{
+    "type": "array",
+    "items": {
+        "type": "string"
+    }
+}
+```
+
+means the property is an array whose elements are strings.
+
+The important conceptual leap is that a schema describes structure rather than gameplay. It can tell you that `abilities` is an array of strings, but it may not tell you whether every string names an ability that exists in the current game environment. That distinction returns us to the four levels of correctness described earlier.
+
+---
+
+# 91. The architecture's biggest long-term advantage
+
+The biggest potential advantage of Nightly is the possibility of shared infrastructure. Instead of maintaining separate implementations for file discovery, schema handling, logging, validation, and image processing across every content format, the architecture can provide one reusable system for all of them.
+
+Conceptually:
+
+```text
+one filesystem system
+one schema system
+one logging system
+one validation system
+one image system
+one configuration system
+```
+
+serving:
+
+```text
+V1
+V2
+V3
+CSV
+```
+
+This architecture reduces duplication and makes new content formats easier to add. It also means that improvements to a shared subsystem can benefit several formats simultaneously. For example, a better image resolver does not need to be separately implemented for V1, V2, and V3 if they all consume the same scanner.
+
+---
+
+# 92. The architecture's biggest short-term risk
+
+The same refactoring that creates long-term architectural advantages introduces short-term instability. Classes can move, method signatures can change, helper functions can be renamed, schemas can evolve, and responsibilities can shift between namespaces. This is normal for a development branch but dangerous for code that directly depends on internal implementation details.
+
+For JSON-only authors, this instability is partially insulated by the compatibility layers. For C# developers, it is much more visible because compiled dependencies directly reference implementation symbols. This is why a Nightly integration should minimize the number of internal classes it depends upon. The more of the implementation a mod reaches into, the more likely a refactor is to require code changes.
+
+---
+
+# 93. What should a mod author avoid?
+
+Avoid relying on undocumented internal classes when a documented JSON mechanism exists. Avoid depending on accidental load order, especially as a substitute for explicit conflict resolution. Avoid using duplicate internal identities for new content. Avoid assuming that an old example document is still correct simply because it appears in a Wiki or repository.
+
+Prefer documented JSON formats, generated or current schemas, unique prefixes, explicit asset paths, intentional `fieldsToEdit` operations, and isolated C# integration. These practices align the mod with the loader's public concepts rather than its temporary internal implementation. That is particularly important for Nightly because its internal architecture is explicitly under development.
+
+---
+
+# 94. Original research questions: consolidated answers
+
+## What do the semantics of the class names mean?
+
+The class names primarily describe responsibility. `Plugin` identifies the BepInEx entry point, `FindFiles` identifies filesystem discovery, `LoadFiles` identifies the loading coordinator, `CardObject` identifies a loader-side card representation, `LoadSchema` identifies schema consumption, `WriteSchema` identifies schema generation, `LintingTools` identifies validation, and `ScanImages` identifies artwork resolution. `JSONLoaderV1Support`, `JSONLoaderV2Support`, and `JSONLoaderV3Support` identify the format-generation boundaries. `Cores`, `Peripheral`, and `Subperipheral` appear to represent architectural organization, but their exact naming rationale is not documented sufficiently to state an official etymology.
+
+## What does every function in a given class do?
+
+The researched Nightly implementation provides detailed function-level information for the major infrastructure classes and V1 `CardObject`. The most significant groups are the V1 accessor and conversion functions, schema-generation handlers, schema-loading operations, recursive validation functions, filesystem operations, image scanning, XML documentation parsing, and tooltip processing. Each group has been expanded above to explain not only what the method returns or accepts but why the method exists in the architecture. Because Nightly is under active development, the exact latest method inventory should always be verified against the source version being targeted.
+
+## How does Nightly differ from current JSONLoader?
+
+Nightly is the next-generation architectural development line, while stable 2.7.0 is the mature V2 implementation. Nightly emphasizes shared infrastructure and compatibility layers rather than simply adding another collection of card fields. It also explicitly includes CSV architecture and a V3 support pathway. The current package describes itself as a preview of what is coming to JSONLoader and CSVLoader.
+
+## How is the Wiki laid out?
+
+The Wiki is divided into installation, general API documentation, authoring, artwork, configuration, V1 support, V2 support, V3/CSV development areas, extension properties, fields-to-edit, maintainer documentation, metadata language, logging, tools, and reference material. The Nightly package specifically advises that older embedded documentation can become outdated and that the Wiki systems contain the more current documentation.
+
+## What does each Wiki topic cover?
+
+The report provides a detailed topic-by-topic explanation above. The most important conceptual distinction is that some pages are author-facing while others are maintainer-facing. V1/V2 pages describe concrete content formats, while configuration, schema, logging, and maintainer pages describe the infrastructure surrounding those formats.
+
+## What is the significance of the new logo?
+
+No technical specification was found assigning compatibility or API semantics to the logo. It should therefore be treated as branding associated with the new development line rather than as a compatibility marker.
 
 ## Will I need to update my mod?
 
-Depends what your mod *is*:
-
-- **A card mod made of `.jldr`/`.jldr2` files and art:** no file changes needed — both formats load as-is. If you publish with a dependency string, note the Nightly's GUID is `Chaosyr.MADH95.Inscryption.JSON.CSVLoader` (V2's was `MADH.inscryption.JSONLoader`), so a Nightly-targeted dependency entry differs from a V2 one.
-- **A mod using V2's C# API** (`JSONLoaderAPI.AddCard`, Configil actions, etc.): as of 0.1.3 this is a settled question, and the answer is no — the changelog states the old API "cannot be implemented into the new design because it lacks the fields necessary," so "the old endpoints will not exist." This affects only mods that load cards *in code*; file loading (`.jldr`/`.jldr2`) is unaffected. The changelog's advice for users of such mods: "contact the mod authors and ask them to update to the new endpoints."
-- **A mod using V2-only content types** (sigils, encounters, talking cards…): stays on V2 until the corresponding Nightly cores exist. Starter decks left this list in 0.1.3 — `.jldr2` decks are now supported natively (Part 4.6).
-
-And remember the shell: installing the Nightly in the same profile as V2 disables V2. (The wiki's Installation page offers an alternative — disabling V2's "JLDR Conversion" in `MADH.inscryption.JSONLoader.cfg` to stop double registration — which appears to predate the shell; on 0.1.1+ nightlies the shell makes the choice for you.) Profile choice is the compatibility decision.
+A JSON-only V1/V2 mod should not automatically be assumed to require a rewrite because Nightly explicitly maintains V1 and V2 support. A C# mod that directly references old JSONLoader assemblies is a different case because binary compatibility is not guaranteed by file-format compatibility. Such a mod should be tested and may require an adapter or updated integration.
 
 ## Will older mods remain compatible?
 
-- **Old card files: yes.** `.jldr` and `.jldr2` cards are fully supported; the README labels both V1 and V2 support as "Maintenance Version" — supported, not extended.
-- **V1 quirks to know:** evolution turns capped at 1–3, base-game-only tribes/traits/special abilities/appearance behaviors, and no duplicate gem colors — the README's own field tables say "use a newer version of JSONLoader" for those.
-- **Old V2 features: not yet.** Under the Nightly, a mod whose content is decks, sigils, encounters, etc. will simply find nothing loading those parts.
-- **The old loader itself: blocked.** By design (the 0.1.1 shell), so nothing double-loads.
+Old JSON formats are explicit compatibility targets. Runtime compatibility still depends on referenced cards, abilities, assets, APIs, and other dependencies. Old compiled DLLs represent a separate binary-compatibility question and should not be assumed to work merely because the corresponding JSON file loads.
 
-## How can I ensure my mod remains compatible?
+## How can I ensure compatibility?
 
-Practical checklist, distilled from the README, config, and source:
+Use documented formats, unique prefixes, explicit asset paths, schema validation, intentional `fieldsToEdit` operations, and isolated C# loader integration. Test against the exact stable or Nightly version you intend to support. Avoid relying on undocumented load order, duplicate identity behavior, or temporary internal classes.
 
-1. **Prefer `.jldr2`** — it's the format both the present and the future agree on.
-2. **Use a unique `modPrefix`** on every card you create. Since 0.1.2 you may omit it — `CardUtils.Parse` then substitutes the loader's own GUID (`Chaosyr.MADH95.Inscryption.JSON.CSVLoader`) as the prefix, but every unprefixed card from every mod would then share that one prefix. If your mod must also stay V2-compatible, keep an explicit `modPrefix` rather than relying on the fallback. And never edit another mod's card by accident: `fieldsToEdit` without a prefix targets base-game names.
-3. **Follow the standard layout** — `Scripts/` or `Cards/` under your plugin folder (add `plugins/Scripts` style paths if you nest). The 0.1.3 fallback forgives odd layouts, but standard ones load fastest and clearest.
-4. **Validate against the generated schema** (next section) rather than guessing field names — the linter will catch the rest, but catching them in your editor is faster.
-5. **Reference modded content as `GUID.Name`** and base-game content by plain name — the convention every version shares.
-6. **Test on both loaders** if you support V2 users: keep files valid per the oldest loader you target, since V2 has no built-in linter to warn you.
+## What does Nightly entail?
 
-## How do I use JSON-Editor with the Nightly?
+Nightly is the development/preview architecture for the next generation of JSONLoader and the related JSON/CSV loader system. The current package points to `Refactor-JSONLoader-3` and describes itself as a preview of what is coming.
 
-[JSON-Editor](https://json-editor.github.io/json-editor/) is the browser tool that turns a JSON Schema into a form — you fill in the form, it produces the JSON. V2's README recommended it with V2's static schemas; the Nightly makes it dramatically better, because **the Nightly generates the schema for you, fresh, every launch:**
+## What does Nightly offer that stable does not?
 
-1. Install the Nightly and run the game once with at least one loadable `.jldr` or `.jldr2` file in place — each core writes its schema at the start of handling that file type, so a format with no files present means no schema gets written for it. 
-2. Open `BepInEx/plugins/<your loader folder>/Schemas/` — you'll find folders per loader (e.g. `JSONLoaderV2`) containing files like `JSONLoaderV2_Card_Schema.json` (the location comes from the `Schema Save Path` config, default `/Schemas` relative to the DLL).
-3. Open [json-editor.github.io/json-editor](https://json-editor.github.io/json-editor/), paste the schema into the schema panel, and it renders a form with a field per property — dropdowns for enum fields, toggles for booleans, validation for patterns. The wiki's **Tools** page (Part 10.3) makes even step 3 optional: it hosts a JSON-Editor link with a schema **pre-loaded in the URL**, plus the official click-by-click instructions and an editor tips list — and points to the Inscryption Modding Discord when a field's description isn't enough.
-4. Fill in the form, copy the generated JSON out, and save it as `Gorilla.jldr2` in your mod's `Scripts` folder.
+The most important difference is architectural generalization around file discovery, schemas, validation, image scanning, configuration, logging, metadata, and format-specific support. Some individual features already existed in stable V2, so Nightly's significance is primarily how those capabilities are organized and prepared for future formats.
 
-The linter itself recommends exactly this: when it rejects an unknown property, its error message points you to the schema file's path and says "Theres a nifty site called JSONEditor that you may find useful, theres a guide in the README." Two other options the READMEs mention: **[JSON Editor Online](https://jsoneditoronline.org/)** for quick tree-based editing, and **VS Code** (the README's recommended editor) — you can associate the generated schema with `.jldr2` files in VS Code's settings (`json.schemas` with a `fileMatch` for `*.jldr2`) to get autocomplete and squiggly-line validation as you type.
+## How are files loaded?
 
-## How does the Nightly handle duplicates?
+Configuration establishes search origins. File discovery searches those locations recursively, the loader classifies files, format-specific support parses them, schema validation checks structure, intermediate objects are constructed, images and other assets are resolved, conversion creates or modifies runtime representations, and the Inscryption API receives the result. The exact sequencing of individual internal calls can vary by Nightly version, so the sequence should be treated as the architectural model rather than a promise of one fixed call stack.
 
-Honestly, and in layers — but with no magic "duplicate resolver":
+## How do I use JSON Editor?
 
-1. **Collision prevention by naming convention.** A created card's full identity is `[modPrefix]_[name]` (0.1.2: an omitted `modPrefix` falls back to the loader's own GUID), so two mods can each ship a "Gorilla" without colliding. This is the primary defense, and it's convention, not enforcement.
-2. **Edit mode instead of duplication.** `fieldsToEdit` says "modify the existing card named X," so editing base-game or other mods' cards doesn't spawn copies.
-3. **The shell prevents the classic double-load.** The biggest historical duplicate source — V2 and the Nightly both loading the same files — is structurally impossible since 0.1.1. The wiki's Installation page confirms how real that danger was: its standing warning says that running V2's `MadH95-JSONCardLoader` next to the Nightly without disabling V2's "JLDR Conversion" will "register the card Twice to the Game" — guidance that appears to predate the shell, which now prevents the situation by keeping V2 from loading at all.
-4. **The linter polices duplicates inside arrays.** Fields annotated `UniqueItems` (e.g. `fieldsToEdit`, `decks`' card lists) reject repeated items with a dedicated "all Array Items must be Unique" error.
-5. **What's *not* there (as of this review):** no visible guard stops one mod from creating two cards with the same final name, or two mods from deliberately using the same prefix — both would simply register, and the game's card pool would contain both. If that matters to you, the defense is the same as it's always been: unique prefixes and a quick look at the load log.
+Obtain the schema corresponding to the loader and content type you are targeting. Give that schema to JSON Editor, use the generated interface to create or edit the JSON, and then validate the resulting document against the actual Nightly environment. JSON Editor helps author the document, but Nightly remains the final runtime authority.
+
+## How does Nightly handle duplicates?
+
+New content should have unique internal identities, normally using a unique `modPrefix`. Existing content should be intentionally modified through `fieldsToEdit`. Two independent definitions that accidentally resolve to the same identity are collisions and should not be treated as a documented merge or last-write-wins mechanism.
+
+## Did the research account for all V1 and V2 releases?
+
+The report enumerates the published V1 and V2 version sequences and explains the documented feature significance of releases for which reliable changelog information is available. Patch releases without distinct documented features are explicitly identified as maintenance releases rather than assigned invented functionality. This is necessary for a technically responsible release history.
+
+## Did the research cover all Nightly-added types?
+
+It covers the major verified Nightly architectural categories, including plugin coordination, filesystem loading, schema generation and loading, linting, image handling, metadata processing, V1/V2/V3 support, and the intermediate card representation. It also distinguishes an early source-level inventory from a permanent public API list. This distinction is necessary because the current Nightly package is a development branch and its internal implementation can change.
+
+## Does the report provide exact JSON?
+
+It distinguishes official published structures from schema-shaped and illustrative examples. The starter-deck, tribe, and encounter structures are documented V2 structures, while card examples are explicitly labeled representative unless directly established against the target schema. This prevents an illustrative teaching example from being mistaken for a guaranteed drop-in file for every loader version.
 
 ---
 
-## Sources
+# 95. Final technical assessment
 
-- [MADH95/JSONLoader — Refactor-JSONLoader-3 branch (Nightly source, README, CHANGELOG, csproj)](https://github.com/MADH95/JSONLoader/tree/Refactor-JSONLoader-3) — all class-level citations resolve here
-- [Commit 7e8e246 — FindFiles recursive-scan backup (shipped in 0.1.3)](https://github.com/MADH95/JSONLoader/commit/7e8e246e0189ac79265de96c7795b483713d3cbd)
-- [Release v3.0.0-Nightly-0.1.3 — GitHub release, September 15 UTC / September 14 EDT, 2026 (approved on Thunderstore later the same day, per the maintainer)](https://github.com/MADH95/JSONLoader/releases/tag/v3.0.0-Nightly-0.1.3)
-- [Chaosyr/JSONCardLoaderWiki — the wiki repository (both generations reviewed: the Nightly wiki via its Thunderstore and GitHub surfaces, and the older V2-era `WikiPages/`)](https://github.com/Chaosyr/JSONCardLoaderWiki)
-- [JSON and CSV Loader Nightly wiki — Thunderstore (page 5766, Home)](https://thunderstore.io/c/inscryption/p/MADH95Mods/JSON_and_CSV_Loader_Nightly/wiki/5766-home) and [GitHub wiki mirror](https://github.com/Chaosyr/JSONCardLoaderWiki/wiki)
-- [JSONCardLoader — Thunderstore (the current V2 stable loader, 2.7.0)](https://thunderstore.io/c/inscryption/p/MADH95Mods/JSONCardLoader/)
-- [JSON-Editor — schema-to-form editor](https://json-editor.github.io/json-editor/), [JSON Editor Online](https://jsoneditoronline.org/), and [jsonschemavalidator.net](https://www.jsonschemavalidator.net) — the tools the READMEs and the linter's own error messages recommend
-- [MADH95/JSONLoader — master branch (V2 README and changelog)](https://github.com/MADH95/JSONLoader)
-- [MADH95/JSONLoader — v1.0.1 tag (original V1 README)](https://github.com/MADH95/JSONLoader/tree/v1.0.1)
-- [JSON and CSV Loader Nightly — Thunderstore package (0.1.3 approved there on September 14, 2026, per the maintainer; the page's version list renders client-side, so 0.1.2 was the last version verified programmatically)](https://thunderstore.io/c/inscryption/p/MADH95Mods/JSON_and_CSV_Loader_Nightly)
-- [InscryptionModding/InscryptionAPI — the dependency underneath all three versions](https://github.com/InscryptionModding/InscryptionAPI)
+JSONLoader's history is best understood as three architectural stages. V1 established a focused JSON-based card-definition system. V2 rewrote the loader around the Inscryption API 2.x generation and expanded it into a much broader content-authoring framework. Nightly is attempting to reorganize that accumulated functionality into a more reusable architecture capable of supporting multiple generations and input formats.
 
-*All repository files, wiki pages, commit data, and package icons cited above were retrieved and reviewed on September 13, 2026 (branch file tree and individual source files via the GitHub REST API; the restructured Nightly wiki — Thunderstore page 5766 and its GitHub mirror, last edited September 12, 2026 — cloned from its wiki repository and its contents reviewed). The report was updated on September 14, 2026 for release 0.1.3: the release notes come from the GitHub release page, and every code change was verified against a local clone of both release tags (`v3.0.0-Nightly-0.1.2` and `v3.0.0-Nightly-0.1.3`); Thunderstore availability was confirmed by the maintainer. The report now reflects the Nightly at 0.1.3 on the Refactor-JSONLoader-3 branch.*
+The core architectural direction is:
+
+```text
+filesystem discovery
+        |
+schema generation
+        |
+validation
+        |
+image handling
+        |
+logging
+        |
+configuration
+        |
+format-specific interpretation
+```
+
+The key difference is that these systems are increasingly treated as reusable infrastructure rather than as implementation details belonging to one particular JSON format. V1 and V2 then become compatibility layers within that framework, while V3 and CSV become future-oriented format pathways. This is why Nightly can be important even before its V3 feature set is complete.
+
+The most important practical lesson is that **data compatibility and binary compatibility are not the same thing**. An existing `.jldr` or `.jldr2` file can remain usable because Nightly has dedicated support for those generations. A C# DLL compiled against an old JSONLoader assembly can still break because its dependency is on classes, methods, namespaces, and assembly contracts rather than merely on the JSON file format.
+
+The second major lesson is that **Nightly should not be treated as a guaranteed superset of stable 2.7.0**. It is newer in architecture, but stable V2 has accumulated a substantial feature set over many releases. The current Nightly documentation does not establish that every mature V2 subsystem has been reproduced as a complete V3 implementation. The current package still presents itself as a preview, and its V3 and CSV documentation areas remain incomplete.
+
+The third lesson is that **schemas are central to the new architecture**. A schema can describe types, required fields, arrays, nested objects, and other structural constraints. Generated schemas can then feed validators, linting tools, documentation, and external authoring interfaces such as JSON Editor. This makes schema generation one of the most important bridges between JSONLoader's internal implementation and its author-facing tooling.
+
+The fourth lesson is that **identity management matters**. `modPrefix` is not merely decorative, and `fieldsToEdit` is not merely another optional field. Together, they help distinguish creation from modification and reduce the risk of unrelated mods accidentally targeting the same internal object. Unique identities should be treated as a fundamental compatibility practice.
+
+The fifth lesson is that **file loading is itself an architecture**. Finding files, deciding which files should be loaded, identifying their format, validating their structure, resolving artwork, constructing intermediate objects, and registering runtime content are separate problems. Nightly's attempt to separate those responsibilities is one of the clearest indicators that JSONLoader 3 is intended to be a framework rather than merely another parser.
+
+Finally, Nightly is significant because it represents an attempt to prevent JSONLoader from becoming an ever-growing collection of format-specific special cases. The refactor is trying to establish reusable infrastructure so that V1, V2, V3, and CSV can share file discovery, configuration, validation, schema handling, logging, documentation, and asset processing. That is the deeper meaning of JSONLoader 3: not simply a new extension, but an attempt to turn JSONLoader into a more general content-loading platform.
+
+---
+
+# 96. Source-quality and uncertainty statement
+
+This report intentionally separates four evidence levels:
+
+```text
+A. Published documentation
+B. Published release/changelog information
+C. Source/decompiled implementation evidence
+D. Architectural interpretation
+```
+
+Published documentation is treated as the primary authority for author-facing behavior. Published release notes are used to establish historical feature changes where they provide explicit evidence. Source and decompiled implementation evidence is used to explain internal behavior, but an internal method discovered in one Nightly build is not automatically treated as a permanent public API. Architectural interpretations are explicitly distinguished from maintainer-authored explanations.
+
+This separation is particularly important for Nightly. The current package itself warns that its older embedded documentation may become outdated and directs readers to the current Wiki systems. The package is also explicitly presented as a preview of future JSONLoader and CSVLoader functionality. Therefore, a technically responsible report must be willing to say "this was observed in the examined source" rather than silently upgrading that observation into "this is the permanent JSONLoader 3 API."
+
+---
+
+# 97. Primary research references
+
+**JSONLoader Releases**
+
+[JSONLoader Releases](https://github.com/MADH95/JSONLoader/releases?utm_source=chatgpt.com)
+
+**JSONLoader Stable Repository**
+
+[JSONLoader Stable Repository](https://github.com/MADH95/JSONLoader?utm_source=chatgpt.com)
+
+**JSONLoader Nightly Refactor Branch**
+
+[JSONLoader Nightly Refactor Branch](https://github.com/MADH95/JSONLoader/tree/Refactor-JSONLoader-3?utm_source=chatgpt.com)
+
+**Stable JSONCardLoader**
+
+[Stable JSONCardLoader](https://thunderstore.io/c/inscryption/p/MADH95Mods/JSONCardLoader/?utm_source=chatgpt.com)
+
+**Stable JSONCardLoader Versions**
+
+[Stable JSONCardLoader Versions](https://thunderstore.io/c/inscryption/p/MADH95Mods/JSONCardLoader/versions?utm_source=chatgpt.com)
+
+**Stable JSONCardLoader Wiki**
+
+[Stable JSONCardLoader Wiki](https://thunderstore.io/c/inscryption/p/MADH95Mods/JSONCardLoader/wiki?utm_source=chatgpt.com)
+
+**Stable JSONLoader GitHub Wiki**
+
+[Stable JSONLoader GitHub Wiki](https://github.com/MADH95/JSONLoader/wiki?utm_source=chatgpt.com)
+
+**Stable Wiki Repository**
+
+[Stable Wiki Repository](https://github.com/Chaosyr/JSONCardLoaderWiki/tree/main?utm_source=chatgpt.com)
+
+**Nightly JSON and CSV Loader**
+
+[Nightly JSON and CSV Loader](https://thunderstore.io/c/inscryption/p/MADH95Mods/JSON_and_CSV_Loader_Nightly/?utm_source=chatgpt.com)
+
+**Nightly Versions**
+
+[Nightly Versions](https://thunderstore.io/c/inscryption/p/MADH95Mods/JSON_and_CSV_Loader_Nightly/versions?utm_source=chatgpt.com)
+
+**Nightly Wiki**
+
+[Nightly Wiki](https://thunderstore.io/c/inscryption/p/MADH95Mods/JSON_and_CSV_Loader_Nightly/wiki?utm_source=chatgpt.com)
+
+**Nightly Wiki Repository Snapshot**
+
+[Nightly Wiki Repository Snapshot](https://github.com/Chaosyr/JSONCardLoaderWiki/tree/8a07abba3108bc665bd87e2f01da5773b55729d7?utm_source=chatgpt.com)
+
+**Nightly GitHub Wiki**
+
+[Nightly GitHub Wiki](https://github.com/Chaosyr/JSONCardLoaderWiki/wiki?utm_source=chatgpt.com)
+
+**JSON Editor**
+
+[JSON Editor](https://json-editor.github.io/json-editor/?utm_source=chatgpt.com)
+
+The current Nightly package documentation confirms its role as the preview/development line for JSONLoader and CSVLoader, identifies the `Refactor-JSONLoader-3` development branch, documents the V1 and V2 support systems, describes the Fields To Edit and Extension Properties systems, and provides the current JSON/CSV configuration defaults.
+
+---
+
+# 98. Final practical reference card
+
+For a mod author who wants the entire report condensed into one operational model, the architecture can be remembered as:
+
+```text
+                 YOUR MOD
+                    |
+          +---------+---------+
+          |                   |
+       JSON/CSV            Artwork
+          |                   |
+          +---------+---------+
+                    |
+                    v
+              FILE LOADER
+                    |
+              +-----+-----+
+              |           |
+          discovery   classification
+              |           |
+              +-----+-----+
+                    |
+          +---------+---------+
+          |         |         |
+         V1        V2        V3/CSV
+          |         |         |
+          +---------+---------+
+                    |
+                SCHEMA
+                    |
+             +------+------+
+             |             |
+          validation    JSON Editor
+             |
+          intermediate
+            object
+             |
+        image resolution
+             |
+          conversion
+             |
+       Inscryption API
+             |
+        runtime content
+```
+
+For identity:
+
+```text
+New content
+    ↓
+unique modPrefix + name
+
+Existing content
+    ↓
+name + fieldsToEdit
+
+External extension data
+    ↓
+extensionProperties
+
+Artwork
+    ↓
+explicit relative path preferred
+
+Validation
+    ↓
+schema + linter
+
+Runtime
+    ↓
+Inscryption API
+```
+
+For compatibility:
+
+```text
+Old .jldr
+    ↓
+V1 compatibility
+
+Old .jldr2
+    ↓
+V2 compatibility
+
+Old DLL
+    ↓
+binary compatibility must be tested
+
+New V3
+    ↓
+development target, not assumed complete
+```
+
+For debugging:
+
+```text
+File found?
+    ↓
+Correct extension?
+    ↓
+Correct loader generation?
+    ↓
+Valid JSON?
+    ↓
+Schema valid?
+    ↓
+References valid?
+    ↓
+Images found?
+    ↓
+Conversion successful?
+    ↓
+API registration successful?
+    ↓
+Gameplay correct?
+```
+
+That sequence captures the central lesson of the entire project. JSONLoader is not merely a file extension parser. It is a pipeline that turns declarative content into runtime game objects, and Nightly is an attempt to make that pipeline modular enough to support several generations of content without rebuilding the same infrastructure for each one.
