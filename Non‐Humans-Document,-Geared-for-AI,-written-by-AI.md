@@ -1,4 +1,4 @@
-# JSONLoader Nightly / JSONLoader 3 (Researched by ChatGPT AI)
+# JSONLoader Nightly / JSONLoader 3
 
 ## Comprehensive Technical Research Report for Inscryption Mod Authors and Maintainers
 
